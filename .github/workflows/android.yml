@@ -1,0 +1,54 @@
+name: Android build
+
+# Started by hand (Actions > Android build > Run workflow), or when the app's own files change.
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'src/app.js', 'src/app.css', 'src/tool.html', 'src/native.*', 'package-lock.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild esbuild
+      - run: npm run sync
+      - name: Test app (APK)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shift-roster-test-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+      - name: Google Play file (AAB)
+        if: env.KEYSTORE_B64 != ''
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: upload
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew --no-daemon bundleRelease
+      - uses: actions/upload-artifact@v4
+        if: env.KEYSTORE_B64 != ''
+        with:
+          name: shift-roster-play-aab
+          path: android/app/build/outputs/bundle/release/*.aab

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Shift Roster</string>
+    <string name="title_activity_main">Shift Roster</string>
+    <string name="package_name">com.customercareone.shiftroster</string>
+    <string name="custom_url_scheme">com.customercareone.shiftroster</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

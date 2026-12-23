@@ -1,0 +1,143 @@
+{
+  "repo": "coderaming84/shiftroster",
+  "siteName": "Shift Roster",
+  "baseUrl": "https://shiftroster.customercareone.com",
+  "operator": "customercareone.com",
+  "operatorUrl": "https://customercareone.com/",
+  "contactEmail": "support@customercareone.com",
+  "title": "Shift Roster Generator: Free 24/7 A, B, C Shift Planner",
+  "description": "Free shift roster generator for 24/7 teams. Add names, leave and shift preferences, and get a fair monthly A, B, C and General shift roster in seconds. No sign-up.",
+  "subline": "24/7 cover · A : Morning · B : Evening · C : Night · G General Mon–Fri",
+  "notice": {
+    "on": false,
+    "text": "",
+    "link": "",
+    "linkText": ""
+  },
+  "shifts": {
+    "A": {
+      "name": "Morning",
+      "time": "06:00–14:00"
+    },
+    "B": {
+      "name": "Evening",
+      "time": "14:00–22:00"
+    },
+    "C": {
+      "name": "Night",
+      "time": "22:00–06:00"
+    },
+    "G": {
+      "name": "General",
+      "time": "09:00–18:00"
+    }
+  },
+  "sampleSize": 16,
+  "defaults": {
+    "min": {
+      "A": 2,
+      "B": 2,
+      "C": 2
+    },
+    "max": {
+      "A": 20,
+      "B": 20,
+      "C": 20
+    },
+    "max7": 5,
+    "maxRun": 5,
+    "wk": 2,
+    "wkMin": 1,
+    "noCA": true,
+    "mix": "mixed"
+  },
+  "faq": [
+    {
+      "q": "Is the shift roster generator free?",
+      "a": "Yes. You can make as many monthly rosters as you like, with no account and no limit on how often you generate one. The site is paid for by advertising."
+    },
+    {
+      "q": "How many employees can I add?",
+      "a": "Up to 300 people in one roster. A team of 50 takes a few seconds to generate. Paste the names one per line on the Team tab."
+    },
+    {
+      "q": "Which shifts does it support?",
+      "a": "Three rotating shifts that cover 24 hours (A morning, B evening and C night) and a General day shift from Monday to Friday that does not rotate."
+    },
+    {
+      "q": "Does it stop people working more than 5 days in a row?",
+      "a": "Yes. By default nobody works more than 5 days in a Monday to Sunday week, or more than 5 days back to back. You can change both limits on the Rules tab."
+    },
+    {
+      "q": "How are weekends off shared?",
+      "a": "The target is 2 full weekends off a month for each person, with a minimum of 1. Shift cover comes first, so when the team is small the roster gives everyone 1 weekend before anyone gets 2."
+    },
+    {
+      "q": "Where is my team's data saved?",
+      "a": "Only on your own device, in your browser or in the Android app. Names, leave and rosters are not sent to a server. Use Back up to a file on the My Data tab to move a roster to another device."
+    },
+    {
+      "q": "Can I change the roster by hand?",
+      "a": "Yes. Tap any cell to change it from A to B, C, General or off. Your changes stay in place when you generate again, and the Checks list tells you if a change breaks a rule."
+    },
+    {
+      "q": "Can I open the roster in Excel?",
+      "a": "Yes. Download it as a CSV file, which opens in Excel, Google Sheets and other spreadsheet apps."
+    }
+  ],
+  "ads": {
+    "adsense": {
+      "on": false,
+      "client": ""
+    },
+    "slots": {
+      "belowTool": {
+        "mode": "off",
+        "adsenseSlot": "",
+        "image": "",
+        "w": 0,
+        "h": 0,
+        "link": "",
+        "alt": ""
+      },
+      "homeMiddle": {
+        "mode": "off",
+        "adsenseSlot": "",
+        "image": "",
+        "w": 0,
+        "h": 0,
+        "link": "",
+        "alt": ""
+      },
+      "guideTop": {
+        "mode": "off",
+        "adsenseSlot": "",
+        "image": "",
+        "w": 0,
+        "h": 0,
+        "link": "",
+        "alt": ""
+      },
+      "guideBottom": {
+        "mode": "off",
+        "adsenseSlot": "",
+        "image": "",
+        "w": 0,
+        "h": 0,
+        "link": "",
+        "alt": ""
+      }
+    }
+  },
+  "verification": {
+    "google": "",
+    "bing": ""
+  },
+  "app": {
+    "playUrl": "",
+    "ads": {
+      "on": false,
+      "bannerId": ""
+    }
+  }
+}

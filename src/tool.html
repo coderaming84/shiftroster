@@ -1,0 +1,79 @@
+<header class="top">
+ <div class="wrap hd">
+  <div><h1 class="brand"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#fff"/><g fill="none" stroke-width="6" transform="rotate(-90 24 24)"><circle cx="24" cy="24" r="15" stroke="#9fd6f3" stroke-dasharray="29.4 64.85"/><circle cx="24" cy="24" r="15" stroke="#4fb3e8" stroke-dasharray="29.4 64.85" transform="rotate(120 24 24)"/><circle cx="24" cy="24" r="15" stroke="#10223a" stroke-dasharray="29.4 64.85" transform="rotate(240 24 24)"/></g><path d="M24 24V14.5M24 24l6.5 3.8" stroke="#ff7a1a" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="24" cy="24" r="2.6" fill="#ff7a1a"/></svg>Shift Roster</h1><p class="sub" id="subline">{{subline}}</p></div>
+  <div class="ctl"><label for="month">Month</label><input type="month" id="month"><button id="gen" class="pri">Generate roster</button></div>
+ </div>
+ <div class="wrap figs" id="figs"></div>
+ <p class="wrap hsum" id="hsum"></p>
+</header>
+<nav class="tabs wrap">
+ <button class="t on" data-t="roster">Roster</button><button class="t" data-t="team">Team</button><button class="t" data-t="rules">Rules</button><button class="t" data-t="data">My Data</button>
+ <span class="sp"></span>
+ <span id="saved" class="saved" role="status">Saved on this device</span><button id="undo" disabled>Undo</button>
+</nav>
+<div class="wrap" id="notice" hidden></div>
+<div class="wrap" id="samplebar" hidden><p>This is a made-up sample team, so you can see how it works. <button id="own" class="pri">Start with my own team</button></p></div>
+<p class="wrap msg" id="msg" role="status"></p>
+<section class="pane" id="p-roster">
+ <div class="wrap">
+  <div class="key"><span><i class="cA">A</i><b class="sn" data-sn="A">{{shift.A}}</b></span><span><i class="cB">B</i><b class="sn" data-sn="B">{{shift.B}}</b></span><span><i class="cC">C</i><b class="sn" data-sn="C">{{shift.C}}</b></span><span><i class="cG">G</i><b class="sn" data-sn="G">{{shift.G}}</b></span><span><i class="cH">H</i>Holiday</span><span><i class="cS">S</i>Birthday / Special Day off</span><span><i class="cL">L</i>Leave Request</span><span><i class="cW">W</i>Weekend Request</span><span><i class="cO"></i>Week off</span><span><i class="cA lw">A</i>Request not met</span><span><i class="man" style="border:1px solid var(--line)"></i>Your edit</span></div>
+  <div id="gridbox"></div>
+  <div class="row"><button id="csv">Copy as CSV</button><button id="dl">Download CSV</button><button id="clr">Clear my edits</button></div>
+  <p class="note">Tap a cell to change it: A → B → C → G → off. Your edits stay in place when you generate again.</p>
+  <h2 id="checks">Checks</h2>
+  <p class="note" style="margin:-4px 0 12px">Rule breaks: cover or working-time rules not met, fix these first. Warnings: things the roster could not fully give, such as weekends or requests.</p>
+  <ul id="iss"></ul>
+  <h2>Per person</h2>
+  <div class="scroll"><table class="sum stack" id="sum"></table></div>
+ </div>
+</section>
+<section class="pane" id="p-team" hidden>
+ <div class="wrap">
+  <div class="addbar"><textarea id="bulk" aria-label="New names" placeholder="Add people: paste names, one per line"></textarea><button id="addAll" class="pri">Add people</button></div>
+  <p class="note">Holiday and Birthday / Special Day off = always off. Leave Request and Weekend Request = given off when cover allows (weekend requests first). For a Weekend Request, pick the Saturday or Sunday and the whole weekend is added.</p>
+  <div class="emps" id="emps"></div>
+ </div>
+</section>
+<section class="pane" id="p-rules" hidden>
+ <div class="wrap rules">
+  <div>
+   <h2 style="margin-top:0">People per shift</h2>
+   <div class="rg">
+    <div><b>A</b><span data-sn="A">{{shift.A}}</span><label for="minA">Minimum</label><input type="number" id="minA" min="0" max="50"><label for="maxA">Maximum</label><input type="number" id="maxA" min="0" max="50"></div>
+    <div><b>B</b><span data-sn="B">{{shift.B}}</span><label for="minB">Minimum</label><input type="number" id="minB" min="0" max="50"><label for="maxB">Maximum</label><input type="number" id="maxB" min="0" max="50"></div>
+    <div><b>C</b><span data-sn="C">{{shift.C}}</span><label for="minC">Minimum</label><input type="number" id="minC" min="0" max="50"><label for="maxC">Maximum</label><input type="number" id="maxC" min="0" max="50"></div>
+   </div>
+  </div>
+  <div class="rl">
+   <h2 style="margin:0">Working-time rules</h2>
+   <div><input type="number" id="max7" min="1" max="7"><p><label for="max7">Most days worked in a week (Mon–Sun)</label></p></div>
+   <div><input type="number" id="maxRun" min="1" max="14"><p><label for="maxRun">Most days worked in a row</label><small>Runs can cross from one week into the next.</small></p></div>
+   <div><input type="number" id="wk" min="0" max="5"><p><label for="wk">Full weekends off per month (target)</label><small>Saturday and Sunday both off.</small></p></div>
+   <div><input type="number" id="wkMin" min="0" max="5"><p><label for="wkMin">Full weekends off per month (minimum)</label><small>Below the target is a warning; below this is an error.</small></p></div>
+   <div><input type="checkbox" id="noCA"><p><label for="noCA">No night shift straight into a morning shift</label><small id="noCAnote"></small></p></div>
+   <div><select id="mix"><option value="mixed">Honour preferences; everyone else rotates evenly</option><option value="all">Equal A, B and C for everyone</option></select><p><label for="mix">Shift mix</label><small>People with a preferred shift get it. People without one share the remaining mornings, evenings and nights evenly.</small></p></div>
+  </div>
+  <div><h2>How the roster is decided</h2><ol class="prio" id="prio"></ol></div>
+  <p class="note">Rule changes apply the next time you press Generate roster; the checks update straight away.</p>
+ </div>
+</section>
+<section class="pane" id="p-data" hidden>
+ <div class="wrap rules">
+  <div>
+   <h2 style="margin-top:0">Where your roster is saved</h2>
+   <p>Your team, days off, rules and rosters are saved automatically on this device only. They are not sent to us, and nobody else can see them, including us.</p>
+   <p>That also means a roster made on your phone does not appear on your computer by itself. To move it, make a backup file here and restore it there. Make a backup before you clear your browser data or uninstall the app, because that deletes the roster.</p>
+  </div>
+  <div class="rl">
+   <h2 style="margin:0">Backup</h2>
+   <div><button id="bk" class="pri">Back up to a file</button><p><small>Saves everything in one file. It contains your team's names and days off, so keep it private.</small></p></div>
+   <div><button id="rs">Restore from a file</button><input type="file" id="rsf" accept=".json,application/json" hidden><p><small>Replaces what is on this device now. Undo brings it back until you close the page.</small></p></div>
+  </div>
+  <div class="rl">
+   <h2 style="margin:0">Start again</h2>
+   <div><button id="smp">Load the sample team</button><p><small>Replaces the current team with made-up people.</small></p></div>
+   <div><button id="wipe" class="x">Delete all my data</button><p><small>Removes every name, day off, rule and roster from this device. This cannot be undone.</small></p></div>
+  </div>
+  <div id="applinks" hidden></div>
+ </div>
+</section>

@@ -1,0 +1,9 @@
+{
+  "appId": "com.customercareone.shiftroster",
+  "appName": "Shift Roster",
+  "webDir": "www",
+  "android": { "backgroundColor": "#ffffff" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 3000, "launchAutoHide": true, "backgroundColor": "#ffffff", "showSpinner": false }
+  }
+}
