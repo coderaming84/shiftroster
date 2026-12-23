@@ -137,7 +137,7 @@
     "playUrl": "",
     "ads": {
       "on": false,
-      "bannerId": ""
+      "bannerId": "ca-app-pub-1234567890123456/1234567000"
     }
   }
 }
