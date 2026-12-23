@@ -69,6 +69,7 @@ const isG=e=>e.pref=='G',hon=(R,e)=>isG(e)||(R.mix!='all'&&!!e.pref);
 function shares(M,T){const R=S.rules,E=S.emps,minTot=SH.reduce((a,s)=>a+R.min[s],0),sum=T.reduce((a,b,i)=>a+(isG(E[i])?0:b),0),rem={};
  SH.forEach(s=>{rem[s]=Math.max(0,sum*(minTot?R.min[s]/minTot:1/3)-E.reduce((a,e,i)=>a+(hon(R,e)&&e.pref==s?T[i]:0),0))});
  const t=rem.A+rem.B+rem.C;const f={};SH.forEach(s=>f[s]=t>0?rem[s]/t:1/3);return f}
+const buf={cur:[],nx:[],back:[]};
 function build(M,jit){
  const E=S.emps,R=S.rules,n=M.n,GE=E.map(isG),N=GE.filter(g=>!g).length;
  const off=E.map(e=>offArr(e,M)),cur=getAsg(M),cr=carry(M),{T}=targets(M),f=shares(M,T),H=E.map(e=>hon(R,e));
@@ -87,30 +88,40 @@ function build(M,jit){
   if(best<0||bc>=1e5)continue;const[a,b]=M.wks[best];forced[i][a]=forced[i][b]=true;wkLoad[best]++;
  }
  const oc=new Array(n).fill(0),plan=E.map(()=>null),avgOff=Math.max(1,(N*n-T.reduce((a,b,i)=>a+(GE[i]?0:b),0))/n);
- const dp=i=>{
-  const Ti=T[i],RW=R.maxRun,RS=RW+2,CW=mx+1,K=3,sz=(Ti+1)*RS*CW*K,id=(w,r,c,k)=>((w*RS+r)*CW+c)*K+k;
+ /* room[i][d]: most days person i could still work from day d to the end of its week, and after that week */
+ const wkEnd=[];for(let d=n-1,e=n-1;d>=0;d--){if(d<n-1&&M.days[d+1].dw==1)e=d;wkEnd[d]=e}
+ const canWork=E.map((_,i)=>M.days.map((_,d)=>!hard(off[i][d])&&fix[i][d]!='O'&&!forced[i][d]));
+ const room=E.map((_,i)=>{const a=new Int8Array(n+1),b=new Int8Array(n+1);for(let d=n-1;d>=0;d--){const last=wkEnd[d]==d;a[d]=(last?0:a[d+1])+(canWork[i][d]?1:0);b[d]=last?b[d+1]+Math.min(mx,a[d+1]):b[d+1]}return{a,b}});
+ const dp=(i,all)=>{
+  const Ti=T[i],RW=R.maxRun,RS=RW+2,CW=mx+1,K=3,sz=(Ti+1)*RS*CW*K,id=(w,r,c,k)=>((w*RS+r)*CW+c)*K+k,ra=room[i].a,rb=room[i].b;
   /* r: 0 = off 2+ days (or month start), 1 = off 1 day after work, 1+j = j-th day of a work run */
-  let cur=new Float64Array(sz).fill(Infinity);const back=[];
+  if(buf.cur.length<sz){buf.cur=new Float64Array(sz);buf.nx=new Float64Array(sz);buf.back=[]}
+  let cur=buf.cur,nx=buf.nx;const back=buf.back;cur.fill(Infinity,0,sz);
   /* start from what the person worked at the end of last month */
   cur[id(0,cr[i].run?Math.min(cr[i].run,RW)+1:cr[i].gap?1:0,Math.min(mx,cr[i].wk),0)]=0;
   for(let d=0;d<n;d++){
-   const nx=new Float64Array(sz).fill(Infinity),bp=new Int32Array(sz).fill(-1),f=fix[i][d],o=off[i][d],mon=M.days[d].dw==1;
-   const canW=!hard(o)&&f!='O'&&!forced[i][d],canO=!(f&&f!='O');
+   nx.fill(Infinity,0,sz);const bp=back[d]??=new Int32Array(buf.cur.length),f=fix[i][d],o=off[i][d],mon=M.days[d].dw==1,sun=isSun[d];
+   const canW=canWork[i][d],canO=!(f&&f!='O');
    const others=oc[d];
    const oCost=o||forced[i][d]?0:120*Math.max(0,others+1-avgOff)+10*others/avgOff+(others>=capOff?4000:0)-(N-1-others>=maxTot?400:0);
-   const wCost=o=='L'?600:o=='W'?900:0;
-   for(let w=0;w<=Ti;w++)for(let r=0;r<RS;r++)for(let c=0;c<CW;c++)for(let k=0;k<K;k++){
-    const v=cur[id(w,r,c,k)];if(v===Infinity)continue;
-    const c0=mon?0:c,run=r>=2?r-1:0,from=id(w,r,c,k);
-    if(canW&&w<Ti&&run<RW&&c0<mx){const j=id(w+1,run+2,c0+1,k),cc=v+wCost+(r==1?30:0)+(isSun[d]&&r<2?150:0)+Math.random()*jit*.25;if(cc<nx[j]){nx[j]=cc;bp[j]=from}}
-    if(canO){let cc=v+oCost+Math.random()*jit*.25,k2=k;
-     if(isSun[d]&&r<2){if(k<wTgt)cc-=250;k2=Math.min(2,k+1)}else if(isSun[d])cc+=150;
-     const j=id(w,r>=2?1:0,c0,k2);if(cc<nx[j]){nx[j]=cc;bp[j]=from}}
-   }
-   back.push(bp);cur=nx;
+   const wCost=o=='L'?600:o=='W'?900:0,left=ra[d],later=rb[d];
+   for(let w=0,wm=Math.min(d,Ti);w<=wm;w++)for(let c=0;c<CW;c++){
+    const c0=mon?0:c;
+    /* skip what can no longer reach the target number of days */
+    if(!all&&w+Math.min(mx-c0,left)+later<Ti)continue;
+    for(let r=0;r<RS;r++)for(let k=0;k<K;k++){
+     const from=((w*RS+r)*CW+c)*K+k,v=cur[from];if(v===Infinity)continue;
+     const run=r>=2?r-1:0;
+     if(canW&&w<Ti&&run<RW&&c0<mx){const j=(((w+1)*RS+run+2)*CW+c0+1)*K+k,cc=v+wCost+(r==1?30:0)+(sun&&r<2?150:0)+(jit?Math.random()*jit*.25:0);if(cc<nx[j]){nx[j]=cc;bp[j]=from}}
+     if(canO){let cc=v+oCost+(jit?Math.random()*jit*.25:0),k2=k;
+      if(sun&&r<2){if(k<wTgt)cc-=250;k2=Math.min(2,k+1)}else if(sun)cc+=150;
+      const j=((w*RS+(r>=2?1:0))*CW+c0)*K+k2;if(cc<nx[j]){nx[j]=cc;bp[j]=from}}
+    }}
+   const t=cur;cur=nx;nx=t;
   }
   let best=-1,bv=Infinity;
   for(let w=Ti;w>=0&&best<0;w--)for(let r=0;r<RS;r++)for(let c=0;c<CW;c++)for(let k=0;k<K;k++){const v=cur[id(w,r,c,k)];if(v<bv){bv=v;best=id(w,r,c,k)}}
+  if(!all&&best<id(Ti,0,0,0))return dp(i,true);
   const work=new Array(n).fill(false);let s=best;
   for(let d=n-1;d>=0;d--){work[d]=Math.floor(Math.floor(s/K)/CW)%RS>=2;s=back[d][s]}
   return work};
@@ -131,14 +142,16 @@ function build(M,jit){
   while(extra<0){const s=SH.slice().sort((a,b)=>q[b]-q[a])[0];q[s]--;extra++}
   fixed.forEach(i=>q[asg[i][d]]--);
   const free=W.filter(i=>!asg[i][d]);
-  const cost=(i,s)=>{const p=d>0?asg[i][d-1]:cr[i].last,nt=d<n-1&&fix[i][d+1];let c=0;
+  const calc=(i,s)=>{const p=d>0?asg[i][d-1]:cr[i].last,nt=d<n-1&&fix[i][d+1];let c=0;
    if(p){if(R.noCA||p+s!='CA')c+=FWD[p+s]||0}
    if(R.noCA&&s=='C'&&nt=='A')c+=1e6;
    const tot=cs[i].A+cs[i].B+cs[i].C;
    if(H[i])c+=E[i].pref!=s?200:0;else c+=(cs[i][s]-tot*f[s])*(p?9:30);
    return c};
-  const rnd=new Map(free.map(i=>[i,SH.map(()=>Math.random()*jit*.3)]));
-  const C=(i,s)=>cost(i,s)+rnd.get(i)[SH.indexOf(s)];
+  /* these do not change while the day is being filled, so each is worked out once */
+  const base=[],full=[];W.forEach(i=>base[i]={A:calc(i,'A'),B:calc(i,'B'),C:calc(i,'C')});
+  free.forEach(i=>{const b=base[i];full[i]={A:b.A+Math.random()*jit*.3,B:b.B+Math.random()*jit*.3,C:b.C+Math.random()*jit*.3}});
+  const cost=(i,s)=>base[i][s],C=(i,s)=>full[i][s];
   const pairs=[];free.forEach(i=>SH.forEach(s=>pairs.push([C(i,s),i,s])));pairs.sort((a,b)=>a[0]-b[0]);
   const got=new Set();
   for(const[c,i,s]of pairs){if(got.has(i)||q[s]<=0||c>=1e6)continue;asg[i][d]=s;q[s]--;got.add(i)}
@@ -155,9 +168,10 @@ function build(M,jit){
   W.forEach(i=>{if(asg[i][d])cs[i][asg[i][d]]++});
  }
  /* step 3: swap shifts between two people on the same day when it evens out both mixes */
- const fw=(a,b)=>a&&b?(R.noCA||a+b!='CA'?FWD[a+b]||0:0):0;
+ const FW={};for(const a of'ABCG'){FW[a]={};for(const b of'ABCG')FW[a][b]=R.noCA||a+b!='CA'?FWD[a+b]||0:0}
+ const fw=(a,b)=>a&&b?FW[a][b]:0;
  const tr=(i,d)=>fw(d>0?asg[i][d-1]:cr[i].last,asg[i][d])+fw(asg[i][d],d<n-1?asg[i][d+1]:'');
- const bal=i=>{if(H[i])return 0;const c=cs[i],t=c.A+c.B+c.C;return SH.reduce((a,s)=>a+(c[s]-t*f[s])**2,0)*8};
+ const bal=i=>{if(H[i])return 0;const c=cs[i],t=c.A+c.B+c.C;const x=c.A-t*f.A,y=c.B-t*f.B,z=c.C-t*f.C;return(x*x+y*y+z*z)*8};
  const pc=(i,d)=>H[i]&&asg[i][d]&&E[i].pref!=asg[i][d]?200:0;
  const val=(a,b,d)=>tr(a,d)+tr(b,d)+bal(a)+bal(b)+pc(a,d)+pc(b,d);
  const sw=(a,b,d)=>{const x=asg[a][d],y=asg[b][d];cs[a][x]--;cs[a][y]++;cs[b][y]--;cs[b][x]++;asg[a][d]=y;asg[b][d]=x};

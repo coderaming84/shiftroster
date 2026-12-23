@@ -4,7 +4,7 @@ name: Publish website
 on:
   push:
     branches: [main]
-    paths-ignore: ['android/**', 'docs/**', 'README.md']
+    paths-ignore: ['android/**', 'docs/**', 'README.md', 'content/admin-login.json']
   workflow_dispatch:
 
 permissions:

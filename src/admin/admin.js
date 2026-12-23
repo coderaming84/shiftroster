@@ -1,9 +1,12 @@
 /* Admin page. There is no secret in this file: it can only publish with the owner's own GitHub key.
-   The key is kept on the device, encrypted with the owner's password (PBKDF2 + AES-GCM), and used only with api.github.com. */
+   The key is stored encrypted (PBKDF2 + AES-GCM) and used only with api.github.com. There are two places it can be kept:
+   - on this device, locked with a password the owner chose;
+   - in the repository (content/admin-login.json), so that a password alone opens the page on every device. That file is public, so anyone
+     could try passwords on it at leisure. This page therefore makes that password itself: 20 random characters, about 99 bits. */
 (()=>{
 if(top!==self){document.body.textContent='';return}
-const $=i=>document.getElementById(i),REPO=document.body.dataset.repo,API='https://api.github.com/repos/'+REPO,K='sr.admin.key',BR='main';
-let token='',head='',C=null,C0='',files={},files0={},uploads={},tab='text',open=null,idle;
+const $=i=>document.getElementById(i),REPO=document.body.dataset.repo,API='https://api.github.com/repos/'+REPO,K='sr.admin.key',BR='main',LF='content/admin-login.json';
+let token='',shared=null,made='',head='',C=null,C0='',files={},files0={},uploads={},tab='text',open=null,idle;
 document.querySelectorAll('.rn').forEach(x=>x.textContent=REPO.split('/')[1]);
 const msg=(t,e)=>{$('msg').textContent=t||'';$('msg').className=e?'e':''};
 const el=(t,p={},...k)=>{const n=document.createElement(t);for(const a in p)a.startsWith('on')?n.addEventListener(a.slice(2),p[a]):a in n&&a!='list'?n[a]=p[a]:n.setAttribute(a,p[a]);n.append(...k.filter(x=>x!=null));return n};
@@ -11,8 +14,17 @@ const el=(t,p={},...k)=>{const n=document.createElement(t);for(const a in p)a.st
 /* ---------- key storage ---------- */
 const b64=u=>{let s='';new Uint8Array(u).forEach(b=>s+=String.fromCharCode(b));return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const dk=async(pw,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-async function lock(tk,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));localStorage.setItem(K,JSON.stringify({s:b64(salt),i:b64(iv),d:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await dk(pw,salt),new TextEncoder().encode(tk)))}))}
-async function unlock(pw){const o=JSON.parse(localStorage.getItem(K));return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.i)},await dk(pw,un(o.s)),un(o.d)))}
+async function seal(tk,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));return{s:b64(salt),i:b64(iv),d:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await dk(pw,salt),new TextEncoder().encode(tk)))}}
+async function unseal(o,pw){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.i)},await dk(pw,un(o.s)),un(o.d)))}
+
+const AB='abcdefghjkmnpqrstuvwxyz23456789',plain=p=>p.toLowerCase().replace(/[^a-z0-9]/g,'');
+/* a random password without look-alike letters, every character equally likely */
+const makePw=()=>{let s='';while(s.length<20)for(const x of crypto.getRandomValues(new Uint8Array(32)))if(x<248&&s.length<20)s+=AB[x%31];return s.match(/.{5}/g).join('-')};
+/* the login file for all devices: an object, null when there is none, undefined when GitHub could not be reached */
+async function readShared(){try{const r=await fetch(API+'/contents/'+LF,{cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'}});if(r.status==404)return null;if(!r.ok)return;const o=await r.json();return o&&o.s&&o.i&&o.d?o:null}catch(e){}}
+async function unlock(pw){const l=localStorage.getItem(K);
+ if(shared&&plain(pw))try{return await unseal(shared,plain(pw))}catch(e){}
+ return unseal(JSON.parse(l),pw)}
 
 /* ---------- GitHub ---------- */
 async function gh(path,opt={}){
@@ -34,18 +46,22 @@ const changes=()=>{const o=[];if(JSON.stringify(C)!=C0)o.push({path:'content/sit
  for(const f in files0)if(!(f in files))o.push({path:f,del:true});
  for(const f in uploads)if(JSON.stringify(C).includes(f.replace('content','')))o.push({path:f,b64:uploads[f]});return o};
 const mark=()=>{const n=changes().length;$('pub').disabled=$('disc').disabled=!n;$('st').textContent=n?'You have changes that are not published yet.':'Everything is published.'};
-async function publish(){
- const bad=check();if(bad){msg(bad,1);return}
- const ch=changes();$('pub').disabled=true;msg('Publishing…');
- try{
+/* one commit on top of the version that was loaded; never overwrites someone else's change */
+async function commit(ch,text){
   const now=(await gh('/git/ref/heads/'+BR)).object.sha;
   if(now!=head)throw Object.assign(new Error('conflict'),{status:409});
   const base=(await gh('/git/commits/'+head)).tree.sha,tree=[];
   for(const c of ch)tree.push({path:c.path,mode:'100644',type:'blob',...(c.del?{sha:null}:c.b64?{sha:(await gh('/git/blobs',{method:'POST',body:JSON.stringify({content:c.b64,encoding:'base64'})})).sha}:{content:c.content})});
   const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:base,tree})});
-  const m=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:'Admin page: update '+ch.map(c=>c.path.replace('content/','')).join(', '),tree:t.sha,parents:[head]})});
+  const m=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:text,tree:t.sha,parents:[head]})});
   await gh('/git/refs/heads/'+BR,{method:'PATCH',body:JSON.stringify({sha:m.sha,force:false})});
-  head=m.sha;C0=JSON.stringify(C);files0={...files};uploads={};mark();watch(m.sha)
+  head=m.sha;return m.sha}
+async function publish(){
+ const bad=check();if(bad){msg(bad,1);return}
+ const ch=changes();$('pub').disabled=true;msg('Publishing…');
+ try{
+  const sha=await commit(ch,'Admin page: update '+ch.map(c=>c.path.replace('content/','')).join(', '));
+  C0=JSON.stringify(C);files0={...files};uploads={};mark();watch(sha)
  }catch(e){msg(e.message=='conflict'?'The site was changed somewhere else since you opened this page. Copy any long text you wrote, then lock and unlock to load the latest version.':'Not published. '+e.message,1);mark()}}
 /* the site is rebuilt after each change: wait until the live copy shows it */
 async function watch(sha){const t0=Date.now();msg('Saved. The site is being rebuilt, which normally takes one to two minutes…');
@@ -88,8 +104,21 @@ const P={
  faq:['Questions',()=>[card('Questions and answers',hint('Shown on the home page and given to search engines and AI assistants. Short, factual answers work best.'),...C.faq.map((f,i)=>el('div',{className:'card g'},txt('Question','faq.'+i+'.q'),area('Answer','faq.'+i+'.a'),el('div',{className:'row'},el('button',{onclick(){if(i){[C.faq[i-1],C.faq[i]]=[C.faq[i],C.faq[i-1]];draw()}},disabled:!i},'Move up'),el('button',{className:'del',onclick(){C.faq.splice(i,1);draw()}},'Remove')))),el('button',{onclick(){C.faq.push({q:'',a:''});draw()}},'Add a question'))]],
  ads:['Adverts',()=>[card('Google AdSense',hint('Switch this on after Google has approved the site.'),chk('Show Google adverts on the website','ads.adsense.on'),txt('Publisher ID','ads.adsense.client','Looks like ca-pub-1234567890123456. Fill it in when you apply, so Google can verify the site.')),...Object.keys(SL).map(slotCard)]],
  pages:['Guides and pages',pagesPane],
- app:['Android app',()=>[card('Google Play',txt('Google Play link','app.playUrl','Adds an Android app link to the menu.')),card('AdMob adverts in the app',hint('Takes effect the next time each person opens the app. The AdMob app ID is fixed inside the app: see docs/RELEASE.md.'),chk('Show a banner advert in the app','app.ads.on'),txt('Banner ad unit ID','app.ads.bannerId','Looks like ca-app-pub-1234567890123456/1234567890'))]]
+ app:['Android app',()=>[card('Google Play',txt('Google Play link','app.playUrl','Adds an Android app link to the menu.')),card('AdMob adverts in the app',hint('Takes effect the next time each person opens the app. The AdMob app ID is fixed inside the app: see docs/RELEASE.md.'),chk('Show a banner advert in the app','app.ads.on'),txt('Banner ad unit ID','app.ads.bannerId','Looks like ca-app-pub-1234567890123456/1234567890'))]],
+ login:['Login',loginPane]
 };
+/* turn the password login for all devices on, renew it, or turn it off */
+function loginPane(){
+ const work=async(ch,text,done)=>{document.querySelectorAll('#pane button').forEach(b=>b.disabled=true);msg('Saving…');try{await commit(ch,text);done()}catch(e){msg(e.message=='conflict'?'The site was changed somewhere else since you opened this page. Lock and unlock, then try again.':'Not saved. '+e.message,1)}draw()};
+ if(made){const btn=el('button',{className:'pri',disabled:true,async onclick(){const o=await seal(token,plain(made));await work([{path:LF,content:JSON.stringify(o)+'\n'}],'Admin page: password login',()=>{shared=o;made='';localStorage.removeItem(K);msg('Done. From now on, this password opens the admin page on every device.')})}},'Use this password');
+  return[card('Your new password',el('input',{type:'text',readOnly:true,value:made,className:'code','aria-label':'New password',onfocus:e=>e.target.select()}),
+   el('div',{className:'row'},el('button',{async onclick(){try{await navigator.clipboard.writeText(made);msg('Copied. Now save it in your password manager.')}catch(e){msg('Select the password and copy it.')}}},'Copy'),el('button',{onclick(){made=makePw();draw()}},'Make a different one')),
+   hint('Save it now, for example in Google Password Manager. It is not shown again, and nobody can look it up for you. Capital letters and dashes do not matter when you type it.'),
+   el('label',{className:'ck'},el('input',{type:'checkbox',onchange:e=>{btn.disabled=!e.target.checked}}),'I have saved this password'),el('div',{className:'row'},btn,el('button',{onclick(){made='';draw()}},'Cancel')))]}
+ return[card('Password login',el('p',{},shared?'On. You open this page with your password on any phone or computer, without a GitHub key.':'Off. Each new phone or computer still asks for a GitHub key once.'),
+  el('div',{className:'row'},el('button',{className:shared?'':'pri',onclick(){made=makePw();msg('');draw()}},shared?'Change the password':'Turn on password login'),shared?el('button',{className:'del',onclick(){if(confirm('Turn off password login? Every device will need the GitHub key again.'))work([{path:LF,del:true}],'Admin page: turn off password login',()=>{shared=null;msg('Password login is off.')})}},'Turn off'):null),
+  hint('The page makes the password for you. Your GitHub key is kept in the public repository of this site, encrypted with that password, so the password has to be too long for anyone to guess.'),
+  hint('If someone may have learned the password, delete the key in your GitHub settings and set this page up again. The old password is then useless.'))]}
 function slotCard(n){const p='ads.slots.'+n,s=C.ads.slots[n];
  return card(SL[n][0],hint(SL[n][1]),el('label',{},'What to show',el('select',{onchange:e=>{s.mode=e.target.value;draw()}},...[['off','Nothing (the space is closed)'],['adsense','Google advert'],['banner','My own banner or another advertiser']].map(([v,t])=>el('option',{value:v,selected:s.mode==v},t)))),
   s.mode=='adsense'?txt('Ad unit number',p+'.adsenseSlot','From AdSense: Ads, By ad unit. The number after data-ad-slot.'):null,
@@ -113,16 +142,19 @@ function draw(){
  $('pane').replaceChildren(...P[tab][1]().filter(Boolean));mark()}
 
 /* ---------- sign in and out ---------- */
-const gate=()=>{token='';C=null;files={};uploads={};$('ed').hidden=$('out').hidden=true;$('pane').replaceChildren();const has=!!localStorage.getItem(K);$('login').hidden=!has;$('setup').hidden=has;(has?$('pw'):$('tok')).focus()};
+const gate=async renew=>{token='';made='';C=null;files={};uploads={};$('ed').hidden=$('out').hidden=true;$('pane').replaceChildren();$('login').hidden=$('setup').hidden=true;
+ if(!renew){const s=await readShared();if(C)return;if(s!==undefined)shared=s;else if(!localStorage.getItem(K))msg('GitHub could not be reached to look for your login. Check the connection and refresh the page.',1)}
+ const has=!renew&&!!(shared||localStorage.getItem(K));$('login').hidden=!has;$('setup').hidden=has;$('goback').hidden=!renew;(has?$('pw'):$('tok')).focus()};
 $('unlock').addEventListener('submit',async e=>{e.preventDefault();msg('Unlocking…');const pw=$('pw').value;$('pw').value='';try{token=await unlock(pw)}catch(x){msg('Wrong password.',1);return}try{await load()}catch(x){token='';msg(x.message,1)}});
-$('mk').addEventListener('submit',async e=>{e.preventDefault();const t=$('tok').value.trim(),p=$('np').value;if(p.length<12){msg('Use a password of at least 12 characters.',1);return}token=t;try{await load();await lock(t,p);$('tok').value=$('np').value=''}catch(x){token='';msg(x.message,1)}});
-$('forget').addEventListener('click',()=>{localStorage.removeItem(K);msg('');gate()});
+$('mk').addEventListener('submit',async e=>{e.preventDefault();const t=$('tok').value.trim(),p=$('np').value;if(p.length<12){msg('Use a password of at least 12 characters.',1);return}token=t;try{await load();localStorage.setItem(K,JSON.stringify(await seal(t,p)));if(shared)msg('Opened. If your old GitHub key has ended, go to Login and change the password, so that all devices use the new key.');$('tok').value=$('np').value=''}catch(x){token='';msg(x.message,1)}});
+$('forget').addEventListener('click',()=>{msg('');gate(true)});
+$('goback').addEventListener('click',()=>{msg('');gate()});
 const leave=()=>!C||!changes().length||confirm('You have changes that are not published. Lock and lose them?');
 $('out').addEventListener('click',()=>{if(leave()){msg('Locked.');gate()}});
 $('disc').addEventListener('click',()=>{if(confirm('Discard all changes since the last publish?')){C=JSON.parse(C0);files={...files0};uploads={};open=null;msg('');draw()}});
 $('pub').addEventListener('click',publish);
 addEventListener('beforeunload',e=>{if(C&&changes().length)e.preventDefault()});
 /* lock by itself after 30 minutes without use, unless there is unpublished work */
-const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(C&&!changes().length){gate();msg('Locked after 30 minutes without use.')}},18e5)};['pointerdown','keydown'].forEach(x=>addEventListener(x,poke));poke();
+const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(C&&!changes().length&&!made){gate();msg('Locked after 30 minutes without use.')}},18e5)};['pointerdown','keydown'].forEach(x=>addEventListener(x,poke));poke();
 gate();
 })();
