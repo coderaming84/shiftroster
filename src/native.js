@@ -32,9 +32,34 @@ async function ads(cfg) {
   } catch (e) { adsOn = false; setH(0); console.warn('ads', e); }
 }
 
+/* Pages open inside the app: /slug/ shows the copy built into it, / the roster. Only links to other sites open the browser. */
+const HOWTO = 'how-to-use-shift-roster', trail = []; let ui = null, page = null, wanted = null;
+function show(slug) {
+  if (!slug || slug === HOWTO) { page = null; ui.showTab(slug ? 'help' : 'roster'); return; }
+  document.querySelectorAll('[data-page]').forEach(x => { x.hidden = x.dataset.page !== slug; });
+  page = slug; ui.showTab('page'); document.getElementById('p-page').scrollIntoView();
+}
+function open(slug) {
+  if (ui.tab !== 'page' && ui.tab !== 'help') trail.length = 0;
+  trail.push({ tab: ui.tab, page, y: scrollY }); show(slug);
+}
+function back() {
+  const t = trail.pop(); if (!t) { ui.showTab('data'); return; }
+  if (t.tab === 'page') show(t.page); else { page = null; ui.showTab(t.tab); }
+  scrollTo(0, t.y);
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('.t')) { trail.length = 0; return; } // a tab starts afresh
+  const a = e.target.closest('a[href^="/"]'); if (!a) return;
+  e.preventDefault(); const slug = a.getAttribute('href').replace(/^\/|\/?(#.*)?$/g, '');
+  if (slug && slug !== HOWTO && !document.querySelector(`[data-page="${CSS.escape(slug)}"]`)) return;
+  if (ui) open(slug); else wanted = slug; // the first roster is still being made
+});
+document.getElementById('pgback').addEventListener('click', back);
+
 function links(box) {
-  const a = (t, u) => { const x = document.createElement('a'); x.textContent = t; x.href = base + u; x.target = '_blank'; box.append(x); };
-  a('Privacy policy', '/privacy/'); a('Terms of use', '/terms/'); a('Guides to planning rosters', '/guides/'); a('Contact', '/contact/');
+  const a = (t, u) => { const x = document.createElement('a'); x.textContent = t; x.href = u; box.append(x); };
+  a('How to use Shift Roster', `/${HOWTO}/`); a('Privacy policy', '/privacy/'); a('Terms of use', '/terms/'); a('Guides to planning rosters', '/guides/'); a('Contact', '/contact/');
   privacyBtn = document.createElement('button'); privacyBtn.textContent = 'Ad privacy choices'; privacyBtn.hidden = true;
   privacyBtn.onclick = () => AdMob.showPrivacyOptionsForm().catch(() => {}); box.append(privacyBtn); box.hidden = false;
 }
@@ -47,8 +72,8 @@ window.Native = {
   },
   /* Called once when the roster is on the screen. */
   async boot(app) {
-    links(app.links);
-    App.addListener('backButton', () => { if (app.tab !== 'roster') app.showTab('roster'); else App.minimizeApp(); });
+    ui = app; links(app.links); if (wanted !== null) open(wanted);
+    App.addListener('backButton', () => { if (app.tab === 'page' || (app.tab === 'help' && trail.length)) back(); else if (app.tab !== 'roster') app.showTab('roster'); else App.minimizeApp(); });
     SplashScreen.hide().catch(() => {});
     let cfg = bundled;
     try { const c = JSON.parse(localStorage.getItem(CK) || 'null'); if (c && c.shifts) { cfg = c; app.config(c); } } catch (e) {}

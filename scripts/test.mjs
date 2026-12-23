@@ -49,6 +49,7 @@ const fig = async (p, i) => (await p.locator('.fig b').nth(i).textContent());
   const urls = [...fs.readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>https:\/\/[^/]+(\/[^<]*)/g)].map(x => x[1]);
   for (const [w, k] of [[360, 'phone'], [1280, 'computer']]) { const c = await ctx({ viewport: { width: w, height: 800 } }), p = await c.newPage();
     for (const u of urls) { await p.goto(U + u); if (u == '/') await ready(p); const o = await p.evaluate(() => ({ o: document.documentElement.scrollWidth - innerWidth, h: document.querySelectorAll('h1').length, d: document.querySelector('meta[name=description]').content.length, t: document.title.length })); assert.ok(o.o <= 0, `${k} ${u} scrolls sideways by ${o.o}`); assert.equal(o.h, 1, u); assert.ok(o.d >= 50 && o.d <= 165, `${u} description ${o.d}`); assert.ok(o.t <= 65, `${u} title ${o.t}`); await shot(p, `${k}${u.replace(/\//g, '_')}`, { fullPage: u != '/' }); }
+    { const has = await Promise.all(urls.map(async u => (await (await fetch(U + u)).text()).includes('rel="manifest"'))); assert.ok(urls.every((u, i) => has[i] == (u == '/')), 'only the roster page may offer an install'); }
     ok(true, `${urls.length} pages on ${k}: one heading, good title and description lengths, no sideways scroll`); await c.close(); }
   const c = await ctx(), p = await c.newPage(); await p.goto(U + '/how-many-staff-for-24-7-cover/'); await p.fill('#ca', '4'); ok(/need 16 people/.test(await p.textContent('#cr')), 'staffing calculator: 4+3+3 with 10% leave = 16'); await c.close();
 }

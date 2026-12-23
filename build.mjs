@@ -49,28 +49,6 @@ const faces = [['inter', 'Inter', 400], ['inter', 'Inter', 600], ['outfit', 'Out
 }).join('');
 const shell = read('src/tool.html').replace('{{subline}}', esc(subline)).replace(/\{\{shift\.([ABCG])\}\}/g, (_, k) => esc(C.shifts[k].name));
 
-if (APP) {
-  const css = asset('app.css', min(faces + read('src/app.css') + read('src/site.css') + read('src/native.css'), 'css'));
-  esbuild.buildSync({ entryPoints: ['src/native.js'], bundle: true, format: 'iife', target: 'es2020', minify: true, outfile: `${OUT}/assets/native.js` });
-  const js = asset('app.js', min(read('src/app.js'), 'js'));
-  /* the instructions page is built into the app as its own tab, so it also opens without internet */
-  const hf = 'content/pages/how-to-use-shift-roster.md'; need(fs.existsSync(hf), hf + ' is missing: the app shows it as the How to Use tab');
-  const help = marked.parse(read(hf).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ''))
-    .replace(/<table>/g, '<div class="tw"><table>').replace(/<\/table>/g, '</table></div>').replace(/ src="\/help\//g, ' src="help/')
-    .replace(/<a href="\/">(.*?)<\/a>/g, '$1').replace(/<a href="\//g, `<a target="_blank" href="${C.baseUrl}/`);
-  copyDir('static/help', 'help');
-  const tabEnd = 'data-t="data">My Data</button>'; need(shell.includes(tabEnd), 'src/tool.html: the My Data tab was not found');
-  const appShell = shell.replace(tabEnd, tabEnd + '<button class="t" data-t="help">How to Use</button>') + `\n<section class="pane" id="p-help" hidden><div class="wrap prose"><h2>How to use Shift Roster</h2>${help}</div></section>`;
-  write('index.html', `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(C.siteName)}</title><link rel="stylesheet" href="${css}"></head><body class="native">
-${appShell}
-<script id="cfg" type="application/json">${json({ ...cfg, baseUrl: C.baseUrl, adsApp: !read('android/app/src/main/res/values/strings.xml').includes('ca-app-pub-3940256099942544') })}</script>
-<script src="assets/native.js"></script><script src="${js}"></script>
-</body></html>`);
-  console.log('App files written to www/');
-  process.exit(0);
-}
-
 /* ---------- pages ---------- */
 const parse = f => {
   const m = read(f).match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/); need(m, `${f}: the header between --- lines is missing`);
@@ -79,6 +57,7 @@ const parse = f => {
   need(h.title && h.description, `${f}: title and description are required`);
   return { ...h, slug, ads: h.ads === 'true', order: +h.order || 99, body: m[2], url: `/${slug}/` };
 };
+const HOWTO = 'how-to-use-shift-roster';
 const reserved = ['perunna', 'guides', 'assets', 'ads'];
 const pages = fs.readdirSync('content/pages').filter(f => f.endsWith('.md')).map(f => parse('content/pages/' + f)).sort((a, b) => a.order - b.order);
 pages.forEach(p => need(!reserved.includes(p.slug), `the page name "${p.slug}" is reserved`));
@@ -106,6 +85,31 @@ const md = src => {
     .replace(/<p>\{\{ad:(\w+)\}\}<\/p>/g, (_, n) => slot(n));
 };
 
+/* ---------- the Android app ---------- */
+if (APP) {
+  const css = asset('app.css', min(faces + read('src/app.css') + read('src/site.css') + read('src/native.css'), 'css'));
+  esbuild.buildSync({ entryPoints: ['src/native.js'], bundle: true, format: 'iife', target: 'es2020', minify: true, outfile: `${OUT}/assets/native.js` });
+  const js = asset('app.js', min(read('src/app.js'), 'js')), calc = asset('calc.js', min(read('src/calc.js'), 'js'));
+  /* every page is built into the app, so its links never leave the app and also work without internet */
+  need(pages.some(p => p.slug === HOWTO), `content/pages/${HOWTO}.md is missing: the app shows it as the How to Use tab`);
+  const appMd = src => md(src.replace(/\{\{ad:\w+\}\}/g, '')).replace(/<h([23]) id="[^"]*">/g, '<h$1>').replace(/ src="\/help\//g, ' src="help/').replace(/<a href="https?:/g, m => m.replace('<a', '<a target="_blank"'));
+  const help = appMd(pages.find(p => p.slug === HOWTO).body);
+  const article = (slug, title, body) => `<article data-page="${slug}" hidden><h2>${esc(title)}</h2>${body}</article>`;
+  const reader = pages.filter(p => p.slug !== HOWTO).map(p => article(p.slug, p.title, appMd(p.body))).join('\n')
+    + article('guides', 'Guides to planning shift rosters', `<ul class="cards">${guides.map(g => `<li><a href="${g.url}"><b>${esc(g.title)}</b><span>${esc(g.description)}</span></a></li>`).join('')}</ul>`);
+  copyDir('static/help', 'help');
+  const tabEnd = 'data-t="data">My Data</button>'; need(shell.includes(tabEnd), 'src/tool.html: the My Data tab was not found');
+  const appShell = shell.replace(tabEnd, tabEnd + '<button class="t" data-t="help">How to Use</button>') + `\n<section class="pane" id="p-help" hidden><div class="wrap prose"><h2>How to use Shift Roster</h2>${help}</div></section>\n<section class="pane" id="p-page" hidden><div class="wrap prose"><button id="pgback" type="button">‹ Back</button>\n${reader}</div></section>`;
+  write('index.html', `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(C.siteName)}</title><link rel="stylesheet" href="${css}"></head><body class="native">
+${appShell}
+<script id="cfg" type="application/json">${json({ ...cfg, baseUrl: C.baseUrl, adsApp: !read('android/app/src/main/res/values/strings.xml').includes('ca-app-pub-3940256099942544') })}</script>
+<script src="assets/native.js"></script><script src="${js}"></script><script src="${calc}"></script>
+</body></html>`);
+  console.log('App files written to www/');
+  process.exit(0);
+}
+
 /* ---------- page frame ---------- */
 const siteCss = asset('site.css', min(faces + read('src/app.css') + read('src/site.css'), 'css'));
 const appJs = asset('app.js', min(read('src/app.js'), 'js')), calcJs = asset('calc.js', min(read('src/calc.js'), 'js'));
@@ -113,7 +117,7 @@ const logo = read('src/logo.svg').trim();
 const org = { '@type': 'Organization', '@id': C.operatorUrl + '#org', name: C.operator, url: C.operatorUrl };
 const adsHead = ads => cid ? `<meta name="google-adsense-account" content="${cid}">` + (ads && C.ads.adsense.on ? `\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cid}" crossorigin="anonymous"></script>` : '') : '';
 const frame = ({ url, title, desc, body, ld = [], ads = false, home = false, type = 'website', noindex = false, scripts = '' }) => {
-  const full = C.baseUrl + url, links = [...(pages.some(p => p.slug === 'how-to-use-shift-roster') ? [['/how-to-use-shift-roster/', 'How to use']] : []), ['/guides/', 'Guides'], ['/about/', 'About'], ['/contact/', 'Contact']];
+  const full = C.baseUrl + url, links = [...(pages.some(p => p.slug === HOWTO) ? [[`/${HOWTO}/`, 'How to use']] : []), ['/guides/', 'Guides'], ['/about/', 'About'], ['/contact/', 'Contact']];
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -124,7 +128,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta property="og:type" content="${type}"><meta property="og:site_name" content="${esc(C.siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${full}"><meta property="og:image" content="${C.baseUrl}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 ${C.verification.google ? `<meta name="google-site-verification" content="${esc(C.verification.google)}">` : ''}${C.verification.bing ? `<meta name="msvalidate.01" content="${esc(C.verification.bing)}">` : ''}
-<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="/icon-192.png">${home ? '<link rel="manifest" href="/manifest.webmanifest">' : ''}
 <meta name="theme-color" content="#4fb3e8">
 <link rel="preload" href="/assets/fonts/outfit-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${siteCss}">

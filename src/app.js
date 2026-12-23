@@ -261,7 +261,7 @@ function renderTeam(){
 </div>`).join('');
 }
 function renderRules(){const R=S.rules;SH.forEach(s=>{$('min'+s).value=R.min[s];$('max'+s).value=R.max[s]});$('max7').value=R.max7;$('maxRun').value=R.maxRun;$('wk').value=R.wk;$('wkMin').value=R.wkMin;$('noCA').checked=R.noCA;$('mix').value=R.mix||'mixed';const M=mInfo(S.month),{full}=targets(M);$('prio').innerHTML=[`Fill every shift's minimum, every day. Never break: holidays and special days off, ${R.max7} days a week, ${R.maxRun} days in a row${R.noCA?', night straight into morning':''}.`,`Days worked at the end of last month count: they use up the first week and the limit on days in a row.`,`Same number of working days for everyone: ${full} in ${MON[M.m-1]}. Holiday and leave first use up that week's normal ${7-R.max7} days off; only extra days lower a person's target.`,`Extra people go to the thinnest shift, up to its maximum.`,R.mix=='all'?'Equal mix of A, B and C shifts per person, worked in runs of the same shift.':'Preferred shifts for people who chose one; an even share of mornings, evenings and nights for everyone else, worked in runs of the same shift.',`Full weekends off: ${R.wk} target, ${R.wkMin} minimum, shared out fairly.`,'Weekend Requests, then Leave Requests.',`${SN.G} shift staff work Monday to Friday${ST.G?', '+ST.G:''}, with no rotation. They are not counted in A, B and C cover.`].map(t=>`<li>${esc(t)}</li>`).join('')}
-function showTab(t){tab=t;document.querySelectorAll('.t').forEach(b=>b.classList.toggle('on',b.dataset.t==t));['roster','team','last','rules','data','help'].forEach(x=>{const p=$('p-'+x);if(p)p.hidden=x!=t});if(t=='help')document.querySelector('.tabs').scrollIntoView();if(t=='team')renderTeam();if(t=='last')renderLast();if(t=='rules')renderRules();if(t=='roster')render()}
+function showTab(t){const moved=t!=tab;tab=t;document.querySelectorAll('.t').forEach(b=>b.classList.toggle('on',b.dataset.t==t));['roster','team','last','rules','data','help','page'].forEach(x=>{const p=$('p-'+x);if(p)p.hidden=x!=t});if(t=='help'&&moved)document.querySelector('.tabs').scrollIntoView();if(t=='team')renderTeam();if(t=='last')renderLast();if(t=='rules')renderRules();if(t=='roster')render()}
 
 /* ---------- events ---------- */
 document.querySelectorAll('.t').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
@@ -362,8 +362,6 @@ $('lmclr').addEventListener('click',()=>{if(!S.prev?.[S.month]){say('Nothing ent
 const reload=()=>{showTab(tab);$('samplebar').hidden=!S.sample};
 async function useSample(){S=sample();await generate();changed(false);showTab('roster')}
 $('own').addEventListener('click',()=>{snap();const m=S.month;S=blank();S.month=m;changed();showTab('team');say('Paste your team\u2019s names below, one per line.');$('bulk').focus()});
-/* in the app the instructions are a tab; on the website they are a page */
-$('howto').addEventListener('click',e=>{if($('p-help')){e.preventDefault();showTab('help')}});
 $('smp').addEventListener('click',async()=>{snap();await useSample();say('Sample team loaded. Undo brings yours back.')});
 $('bk').addEventListener('click',async()=>{if(await saveFile(`shift-roster-backup-${S.month}.json`,JSON.stringify({app:'shift-roster',...S}),'application/json'))say(NA?'':'Backup downloaded.')});
 $('rs').addEventListener('click',()=>$('rsf').click());
