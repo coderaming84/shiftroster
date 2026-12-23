@@ -6,7 +6,7 @@
 
 **Category:** Business. **Tags:** shift planner, calendar.
 
-**Graphics:** `store/icon-512.png`, `store/feature-graphic.png`, `store/phone-1.png` to `phone-4.png`.
+**Graphics:** `store/icon-512.png`, `store/feature-graphic.png`, `store/phone-1.png` to `phone-5.png`.
 
 **Full description:**
 

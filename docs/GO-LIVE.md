@@ -21,10 +21,10 @@ Give the key an end date. When it expires, make a new one and choose "Forgot the
 
 ## 4. AdSense
 
-1. Wait until the site is indexed. Apply at adsense.google.com with `customercareone.com`.
-2. Put the publisher ID (`ca-pub-…`) on the admin page > Adverts, and leave the adverts switched off.
-3. The root domain needs `ads.txt` with the same ID (repository `crunch-studio-site`).
-4. In AdSense > Privacy & messaging, publish the European consent message.
-5. After approval: create display ad units, enter their numbers on the admin page and switch the adverts on.
+1. AdSense > Sites > New site > `customercareone.com`. AdSense accepts whole domains only; the approval covers `shiftroster.` too.
+2. Verify with **Ads.txt snippet**. The file is live at `https://customercareone.com/ads.txt` (repository `crunch-studio-site`). Its `pub-` number must match the AdSense account.
+3. Request review. It usually takes a few days, sometimes 2 to 4 weeks. Keep the adverts switched off until then.
+4. AdSense > Privacy & messaging: publish the European consent message.
+5. After approval: put the publisher ID (`ca-pub-…`) on the admin page > Adverts, create display ad units, enter their numbers and switch the adverts on.
 
 Never click your own adverts and never ask others to.

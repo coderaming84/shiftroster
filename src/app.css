@@ -131,3 +131,4 @@ button:disabled{opacity:.45;cursor:default}
 #lmres:not(:empty){padding:10px 14px;border-radius:10px;background:var(--we);border:1px solid var(--line)}
 #lmgrid{margin-top:12px}#lmgrid .gw{width:fit-content;max-width:100%}
 @media(max-width:480px){.lm td button{width:34px;margin:2px 1px}.lm th.nm{max-width:98px;padding:0 6px}.lm thead th{padding:6px 0}}
+@media(max-width:400px){.lm th.nm{min-width:0;max-width:84px}.lm td button{width:32px}}

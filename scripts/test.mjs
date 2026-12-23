@@ -38,7 +38,7 @@ const fig = async (p, i) => (await p.locator('.fig b').nth(i).textContent());
   // 16 people who all worked the last 5 days, a third of them on nights; full-month file
   await up(hd('2026-11') + '\n' + Array.from({ length: 16 }, (_, i) => `Old ${i + 1},` + [...Array(23).fill('B'), 'Off', 'WO', ...Array(5).fill(['A', 'Evening', 'n'][i % 3])].join(',')).join('\n'));
   ok(/16 people added/.test(await p.textContent('#lmres')) && await p.locator('.lm tbody tr').count() == 16, 'last month: a full-month file fills the 7 days and adds the team');
-  const fits = await p.evaluate(() => { const g = document.querySelector('#lmgrid .gw'); return g.scrollWidth <= g.clientWidth; }); ok(fits, 'last month: all 7 days fit on a phone');
+  let fits = true; for (const w of [360, 390]) { await p.setViewportSize({ width: w, height: 800 }); fits &&= await p.evaluate(() => { const g = document.querySelector('#lmgrid .gw'); return g.scrollWidth <= g.clientWidth; }); } ok(fits, 'last month: all 7 days fit on narrow and usual phones');
   await p.locator('.lm tbody tr').nth(0).locator('button').nth(6).click(); for (let i = 0; i < 4; i++) await p.locator('.lm tbody tr').nth(0).locator('button').nth(6).click(); // A,B,C,G,Off -> day before is free
   await p.click('#gen'); await p.waitForFunction(() => /Roster made/.test(document.getElementById('msg').textContent), null, { timeout: 60000 });
   const S = await p.evaluate(() => JSON.parse(localStorage.getItem('shiftRoster.v1'))), R = S.rosters['2026-12'], long = S.emps.filter(e => { let run = 0, m = 0; for (const x of S.prev['2026-12'][e.id] + R[e.id]) { run = x == '.' || x == '?' ? 0 : run + 1; m = Math.max(m, run); } return m > 5; }), ca = S.emps.filter(e => /CA/.test(S.prev['2026-12'][e.id] + R[e.id]));
