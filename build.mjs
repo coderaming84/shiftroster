@@ -30,7 +30,7 @@ for (const [n, s] of Object.entries(C.ads.slots)) {
   if (s.mode === 'adsense') need(/^\d{6,14}$/.test(s.adsenseSlot), `ad place ${n}: the AdSense ad unit number is missing`);
 }
 const D = C.defaults, host = new URL(C.baseUrl).host;
-const subline = C.subline;
+const subline = C.subline.replace(/ : /g, '\u00a0:\u00a0'); // keeps "C : Night" on one line
 const cfg = { shifts: C.shifts, subline, defaults: D, sampleSize: C.sampleSize, notice: C.notice, app: C.app };
 
 /* ---------- output helpers ---------- */

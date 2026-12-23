@@ -374,7 +374,7 @@ window.addEventListener('storage',e=>{if(e.key!=LS||!e.newValue)return;const s=c
 function applyCfg(){
  for(const k in SN){const c=CFG.shifts?.[k];if(c){SN[k]=c.name||SN[k];ST[k]=c.time||''}}
  document.querySelectorAll('[data-sn]').forEach(x=>{const k=x.dataset.sn;x.textContent=SN[k];if(ST[k])x.title=ST[k]});
- $('subline').textContent=CFG.subline;
+ $('subline').textContent=CFG.subline.replace(/ : /g,'\u00a0:\u00a0');
  const end=ST.C.split(/[–-]/)[1]?.trim(),st=ST.A.split(/[–-]/)[0]?.trim();
  $('noCAnote').textContent=end&&st?`C ends ${end}, A starts ${st}${end==st?': no rest at all':''}.`:'Avoids a morning shift with little or no rest after a night.';
  const n=CFG.notice,b=$('notice');b.hidden=!(n&&n.on&&n.text);if(!b.hidden){b.textContent=n.text+' ';if(/^https:\/\//.test(n.link||'')){const a=document.createElement('a');a.href=n.link;a.textContent=n.linkText||'Read more';if(NA)a.target='_blank';b.append(a)}}

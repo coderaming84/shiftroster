@@ -4,7 +4,7 @@
 2. **App content** forms: privacy policy `https://shiftroster.customercareone.com/privacy/`, data safety from `data-safety.md`, target audience 18 and over, content rating questionnaire (Utility), Advertising ID: Yes.
 3. **Internal testing** > upload the `.aab`, add yourself, install and try it.
 4. **Closed testing**: a personal account created after 13 November 2023 needs at least 12 testers who stay opted in for 14 days in a row before it can apply for production.
-5. **AdMob**: versions up to 1.1.3 have no adverts, because the AdMob app is not set up yet. To add them:
+5. **AdMob**: versions up to 1.1.4 have no adverts, because the AdMob app is not set up yet. To add them:
    - AdMob > Apps > Add app > Android. Put its app ID in `android/app/src/main/res/values/strings.xml` (`admob_app_id`).
    - Make a Banner ad unit. Enter its ID on the admin page > Android app.
    - AdMob > Privacy & messaging: publish the European consent message.

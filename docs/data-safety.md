@@ -1,6 +1,6 @@
 # Data safety answers
 
-**Versions up to 1.1.3 (no adverts shown).** The app sends nothing the user enters. It downloads one settings file from the website. The Google Mobile Ads SDK is included but is not started.
+**Versions up to 1.1.4 (no adverts shown).** The app sends nothing the user enters. It downloads one settings file from the website. The Google Mobile Ads SDK is included but is not started.
 
 | Question | Answer |
 | --- | --- |
