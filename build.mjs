@@ -105,7 +105,7 @@ const logo = read('src/logo.svg').trim();
 const org = { '@type': 'Organization', '@id': C.operatorUrl + '#org', name: C.operator, url: C.operatorUrl };
 const adsHead = ads => cid ? `<meta name="google-adsense-account" content="${cid}">` + (ads && C.ads.adsense.on ? `\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cid}" crossorigin="anonymous"></script>` : '') : '';
 const frame = ({ url, title, desc, body, ld = [], ads = false, home = false, type = 'website', noindex = false, scripts = '' }) => {
-  const full = C.baseUrl + url, links = [['/guides/', 'Guides'], ['/about/', 'About'], ['/contact/', 'Contact']];
+  const full = C.baseUrl + url, links = [...(pages.some(p => p.slug === 'how-to-use-shift-roster') ? [['/how-to-use-shift-roster/', 'How to use']] : []), ['/guides/', 'Guides'], ['/about/', 'About'], ['/contact/', 'Contact']];
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">

@@ -51,4 +51,5 @@
 .foot p{margin:0 0 10px}
 .foot a{color:inherit;display:inline-block;padding:8px 0;margin-right:18px}
 .foot p:first-child a{padding:0;margin:0}
-@media(max-width:480px){.nav a[href="/contact/"]{display:none}}
+@media(max-width:480px){.nav a[href="/contact/"],.nav a[href="/about/"]{display:none}.nav a{padding-inline:5px}.nav .wrap{column-gap:2px}}
+.prose>img{display:block;max-width:100%;height:auto;margin:6px 0 18px}

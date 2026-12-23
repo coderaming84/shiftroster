@@ -10,6 +10,8 @@ Shift Roster plans a full month for a team that works around the clock. Enter yo
 4. **Set the rules.** Choose the minimum people for each shift, the most days in a week and in a row, and how many weekends off to aim for.
 5. **Generate.** Check the result, tap any cell to change it, and download it for Excel or Google Sheets.
 
+Every tab, colour and message is explained in [how to use Shift Roster](/how-to-use-shift-roster/).
+
 ### What makes the roster fair
 
 - Everyone works the same number of days, unless they have leave.
