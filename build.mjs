@@ -50,12 +50,20 @@ const faces = [['inter', 'Inter', 400], ['inter', 'Inter', 600], ['outfit', 'Out
 const shell = read('src/tool.html').replace('{{subline}}', esc(subline)).replace(/\{\{shift\.([ABCG])\}\}/g, (_, k) => esc(C.shifts[k].name));
 
 if (APP) {
-  const css = asset('app.css', min(faces + read('src/app.css') + read('src/native.css'), 'css'));
+  const css = asset('app.css', min(faces + read('src/app.css') + read('src/site.css') + read('src/native.css'), 'css'));
   esbuild.buildSync({ entryPoints: ['src/native.js'], bundle: true, format: 'iife', target: 'es2020', minify: true, outfile: `${OUT}/assets/native.js` });
   const js = asset('app.js', min(read('src/app.js'), 'js'));
+  /* the instructions page is built into the app as its own tab, so it also opens without internet */
+  const hf = 'content/pages/how-to-use-shift-roster.md'; need(fs.existsSync(hf), hf + ' is missing: the app shows it as the How to Use tab');
+  const help = marked.parse(read(hf).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ''))
+    .replace(/<table>/g, '<div class="tw"><table>').replace(/<\/table>/g, '</table></div>').replace(/ src="\/help\//g, ' src="help/')
+    .replace(/<a href="\/">(.*?)<\/a>/g, '$1').replace(/<a href="\//g, `<a target="_blank" href="${C.baseUrl}/`);
+  copyDir('static/help', 'help');
+  const tabEnd = 'data-t="data">My Data</button>'; need(shell.includes(tabEnd), 'src/tool.html: the My Data tab was not found');
+  const appShell = shell.replace(tabEnd, tabEnd + '<button class="t" data-t="help">How to Use</button>') + `\n<section class="pane" id="p-help" hidden><div class="wrap prose"><h2>How to use Shift Roster</h2>${help}</div></section>`;
   write('index.html', `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(C.siteName)}</title><link rel="stylesheet" href="${css}"></head><body class="native">
-${shell}
+${appShell}
 <script id="cfg" type="application/json">${json({ ...cfg, baseUrl: C.baseUrl, adsApp: !read('android/app/src/main/res/values/strings.xml').includes('ca-app-pub-3940256099942544') })}</script>
 <script src="assets/native.js"></script><script src="${js}"></script>
 </body></html>`);

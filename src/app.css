@@ -132,3 +132,5 @@ button:disabled{opacity:.45;cursor:default}
 #lmgrid{margin-top:12px}#lmgrid .gw{width:fit-content;max-width:100%}
 @media(max-width:480px){.lm td button{width:34px;margin:2px 1px}.lm th.nm{max-width:98px;padding:0 6px}.lm thead th{padding:6px 0}}
 @media(max-width:400px){.lm th.nm{min-width:0;max-width:84px}.lm td button{width:32px}}
+#howto{color:inherit;font-weight:600;padding:10px 6px}
+@media(max-width:480px){.tabs .sp{display:none}.tabs .saved{font-size:13px;margin-left:auto}.tabs #undo{padding-inline:12px}}

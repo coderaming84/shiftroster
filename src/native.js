@@ -34,7 +34,7 @@ async function ads(cfg) {
 
 function links(box) {
   const a = (t, u) => { const x = document.createElement('a'); x.textContent = t; x.href = base + u; x.target = '_blank'; box.append(x); };
-  a('How to use Shift Roster', '/how-to-use-shift-roster/'); a('Privacy policy', '/privacy/'); a('Terms of use', '/terms/'); a('Guides to planning rosters', '/guides/'); a('Contact', '/contact/');
+  a('Privacy policy', '/privacy/'); a('Terms of use', '/terms/'); a('Guides to planning rosters', '/guides/'); a('Contact', '/contact/');
   privacyBtn = document.createElement('button'); privacyBtn.textContent = 'Ad privacy choices'; privacyBtn.hidden = true;
   privacyBtn.onclick = () => AdMob.showPrivacyOptionsForm().catch(() => {}); box.append(privacyBtn); box.hidden = false;
 }
