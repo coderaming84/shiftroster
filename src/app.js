@@ -18,7 +18,7 @@ let S,tab='roster',hist=[];
 const NAMES='Asha,Ben,Carlos,Diya,Elena,Farid,Grace,Hiro,Isha,Jonas,Kavya,Liam,Meera,Noah,Olivia,Pavel,Priya,Quinn,Rosa,Samir,Tara,Umar,Vera,Wen,Yusuf,Zoe,Anil,Bella,Chen,Dinesh,Emma,Faisal,Gita,Hugo,Ines,Jaya,Karl,Leena,Marco,Nisha,Omar,Petra,Rohan,Sofia,Tomas,Usha,Victor,Wanda,Yara,Zubin'.split(',');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)};
 const rulesDef=()=>({min:{A:2,B:2,C:2},max:{A:20,B:20,C:20},max7:5,maxRun:5,wk:2,wkMin:1,noCA:true,mix:'mixed',...JSON.parse(JSON.stringify(CFG.defaults||{}))});
-function blank(){return{v:3,month:today(),rules:rulesDef(),emps:[],rosters:{},manual:{}}}
+function blank(){return{v:3,month:today(),rules:rulesDef(),emps:[],rosters:{},manual:{},prev:{}}}
 function sample(){const s=blank(),n=Math.min(NAMES.length,Math.max(6,CFG.sampleSize||16)),mo=s.month;s.sample=true;
  const M=mInfo(mo),sat=M.wks[1]||M.wks[0];
  s.emps=NAMES.slice(0,n).map((name,i)=>({id:'s'+i,name,pref:{0:'G',3:'A',6:'C'}[i]||'',off:[]}));
@@ -36,6 +36,7 @@ function clean(x){
   s.emps.push({id:String(e.id),name:String(e.name??'').slice(0,60),pref:['A','B','C','G'].includes(e.pref)?e.pref:'',off:(Array.isArray(e.off)?e.off:[]).filter(o=>o&&DT.test(o.f)&&(!o.t||DT.test(o.t))&&'HSWL'.includes(o.k)&&String(o.k).length==1).slice(0,400).map(o=>({f:o.f,t:o.t||o.f,k:o.k}))})}
  for(const mo in x.rosters||{})if(MO.test(mo)){s.rosters[mo]={};for(const id in x.rosters[mo])if(ids.has(id)&&/^[ABCG.]{1,31}$/.test(x.rosters[mo][id]))s.rosters[mo][id]=x.rosters[mo][id]}
  for(const mo in x.manual||{})if(MO.test(mo)){s.manual[mo]={};for(const k in x.manual[mo]){const[id,d]=k.split('|');if(ids.has(id)&&/^\d{1,2}$/.test(d))s.manual[mo][k]=1}}
+ for(const mo in x.prev||{})if(MO.test(mo)){s.prev[mo]={};for(const id in x.prev[mo])if(ids.has(id)&&/^[ABCG.?]{7}$/.test(x.prev[mo][id]))s.prev[mo][id]=x.prev[mo][id]}
  if(x.sample===true)s.sample=true;
  return s}
 
@@ -46,17 +47,31 @@ function getAsg(M){const R=S.rosters[M.mo];return S.emps.map(e=>{const s=R?.[e.i
 function setAsg(M,asg){const R={};S.emps.forEach((e,i)=>R[e.id]=asg[i].map(c=>c||'.').join(''));S.rosters[M.mo]=R}
 const man=(mo,id,d)=>!!S.manual[mo]?.[id+'|'+d];
 
+/* ---------- the 7 days before the month ----------
+   One letter per day: A B C G, '.' = off, '?' = not known. What the user entered wins; otherwise last month's roster in this app is used. */
+function pDays(M){return[...Array(7)].map((_,i)=>{const x=new Date(M.y,M.m-1,i-6);return{y:x.getFullYear(),m:x.getMonth()+1,d:x.getDate(),dw:x.getDay(),key:`${x.getFullYear()}-${p2(x.getMonth()+1)}-${p2(x.getDate())}`}})}
+const pMo=M=>pDays(M)[0].key.slice(0,7);
+function prevStr(M,e){const own=S.prev?.[M.mo]?.[e.id];if(own)return own;const r=S.rosters[pMo(M)]?.[e.id];return r&&r.length>=28?r.slice(-7):'???????'}
+function carry(M){const D=pDays(M),back=(M.days[0].dw+6)%7;return S.emps.map(e=>{const s=prevStr(M,e),on=c=>c!='.'&&c!='?';let run=0;while(run<7&&on(s[6-run]))run++;
+ let wk=0;for(let j=7-back;j<7;j++)if(on(s[j]))wk++;
+ return{s,run,wk,gap:!run&&s[6]=='.'&&on(s[5]),last:'ABC'.includes(s[6])?s[6]:'',known:s!='???????'}})}
+/* most days someone can still work in the first week, after what they already worked */
+function firstMax(R,open,c){let best=0;const n=open.length,room=Math.max(0,R.max7-c.wk);for(let b=0;b<1<<n;b++){let k=0,run=c.run,ok=true;for(let d=0;d<n&&ok;d++)if(b>>d&1){k++;run++;if(!open[d]||run>R.maxRun)ok=false}else run=0;if(ok&&k<=room&&k>best)best=k}return best}
+
 /* ---------- generator ---------- */
 function targets(M){const R=S.rules,wk=[];M.days.forEach((x,d)=>{if(!d||x.dw==1)wk.push([]);wk[wk.length-1].push(d)});
  const cap=w=>Math.round(w.length*R.max7/7),full=wk.reduce((a,w)=>a+cap(w),0);
- return{full,T:S.emps.map(e=>{const o=offArr(e,M);if(isG(e))return M.days.filter((x,d)=>!x.we&&!o[d]).length;return wk.reduce((a,w)=>a+Math.min(cap(w),w.length-w.filter(d=>o[d]).length),0)})}}
+ const cr=carry(M);
+ return{full,T:S.emps.map((e,i)=>{const o=offArr(e,M);if(isG(e))return M.days.filter((x,d)=>!x.we&&!o[d]).length;
+  const free=w=>w.length-w.filter(d=>o[d]).length,t=wk.reduce((a,w)=>a+Math.min(cap(w),free(w)),0);
+  return Math.min(t,firstMax(R,wk[0].map(d=>!o[d]),cr[i])+wk.slice(1).reduce((a,w)=>a+Math.min(R.max7,free(w)),0))})}}
 const isG=e=>e.pref=='G',hon=(R,e)=>isG(e)||(R.mix!='all'&&!!e.pref);
 function shares(M,T){const R=S.rules,E=S.emps,minTot=SH.reduce((a,s)=>a+R.min[s],0),sum=T.reduce((a,b,i)=>a+(isG(E[i])?0:b),0),rem={};
  SH.forEach(s=>{rem[s]=Math.max(0,sum*(minTot?R.min[s]/minTot:1/3)-E.reduce((a,e,i)=>a+(hon(R,e)&&e.pref==s?T[i]:0),0))});
  const t=rem.A+rem.B+rem.C;const f={};SH.forEach(s=>f[s]=t>0?rem[s]/t:1/3);return f}
 function build(M,jit){
  const E=S.emps,R=S.rules,n=M.n,GE=E.map(isG),N=GE.filter(g=>!g).length;
- const off=E.map(e=>offArr(e,M)),cur=getAsg(M),{T}=targets(M),f=shares(M,T),H=E.map(e=>hon(R,e));
+ const off=E.map(e=>offArr(e,M)),cur=getAsg(M),cr=carry(M),{T}=targets(M),f=shares(M,T),H=E.map(e=>hon(R,e));
  const fix=E.map((e,i)=>M.days.map((_,d)=>man(M.mo,e.id,d)?(cur[i][d]||'O'):null));
  const minTot=SH.reduce((a,s)=>a+R.min[s],0),maxTot=SH.reduce((a,s)=>a+R.max[s],0),capOff=Math.max(1,N-minTot);
  const mx=R.max7,isSun=M.days.map((x,d)=>x.dw==0&&d>0);
@@ -76,7 +91,8 @@ function build(M,jit){
   const Ti=T[i],RW=R.maxRun,RS=RW+2,CW=mx+1,K=3,sz=(Ti+1)*RS*CW*K,id=(w,r,c,k)=>((w*RS+r)*CW+c)*K+k;
   /* r: 0 = off 2+ days (or month start), 1 = off 1 day after work, 1+j = j-th day of a work run */
   let cur=new Float64Array(sz).fill(Infinity);const back=[];
-  cur[id(0,0,0,0)]=0;
+  /* start from what the person worked at the end of last month */
+  cur[id(0,cr[i].run?Math.min(cr[i].run,RW)+1:cr[i].gap?1:0,Math.min(mx,cr[i].wk),0)]=0;
   for(let d=0;d<n;d++){
    const nx=new Float64Array(sz).fill(Infinity),bp=new Int32Array(sz).fill(-1),f=fix[i][d],o=off[i][d],mon=M.days[d].dw==1;
    const canW=!hard(o)&&f!='O'&&!forced[i][d],canO=!(f&&f!='O');
@@ -115,8 +131,8 @@ function build(M,jit){
   while(extra<0){const s=SH.slice().sort((a,b)=>q[b]-q[a])[0];q[s]--;extra++}
   fixed.forEach(i=>q[asg[i][d]]--);
   const free=W.filter(i=>!asg[i][d]);
-  const cost=(i,s)=>{const p=d>0?asg[i][d-1]:'',nt=d<n-1&&fix[i][d+1];let c=0;
-   if(p){if(R.noCA||p+s!='CA')c+=FWD[p+s]}
+  const cost=(i,s)=>{const p=d>0?asg[i][d-1]:cr[i].last,nt=d<n-1&&fix[i][d+1];let c=0;
+   if(p){if(R.noCA||p+s!='CA')c+=FWD[p+s]||0}
    if(R.noCA&&s=='C'&&nt=='A')c+=1e6;
    const tot=cs[i].A+cs[i].B+cs[i].C;
    if(H[i])c+=E[i].pref!=s?200:0;else c+=(cs[i][s]-tot*f[s])*(p?9:30);
@@ -139,8 +155,8 @@ function build(M,jit){
   W.forEach(i=>{if(asg[i][d])cs[i][asg[i][d]]++});
  }
  /* step 3: swap shifts between two people on the same day when it evens out both mixes */
- const fw=(a,b)=>a&&b?(R.noCA||a+b!='CA'?FWD[a+b]:0):0;
- const tr=(i,d)=>fw(d>0?asg[i][d-1]:'',asg[i][d])+fw(asg[i][d],d<n-1?asg[i][d+1]:'');
+ const fw=(a,b)=>a&&b?(R.noCA||a+b!='CA'?FWD[a+b]||0:0):0;
+ const tr=(i,d)=>fw(d>0?asg[i][d-1]:cr[i].last,asg[i][d])+fw(asg[i][d],d<n-1?asg[i][d+1]:'');
  const bal=i=>{if(H[i])return 0;const c=cs[i],t=c.A+c.B+c.C;return SH.reduce((a,s)=>a+(c[s]-t*f[s])**2,0)*8};
  const pc=(i,d)=>H[i]&&asg[i][d]&&E[i].pref!=asg[i][d]?200:0;
  const val=(a,b,d)=>tr(a,d)+tr(b,d)+bal(a)+bal(b)+pc(a,d)+pc(b,d);
@@ -161,14 +177,14 @@ function generate(){
 
 /* ---------- checker ---------- */
 function check(M,asg){
- const E=S.emps,R=S.rules,n=M.n,{T}=targets(M),f=shares(M,T);
+ const E=S.emps,R=S.rules,n=M.n,{T}=targets(M),f=shares(M,T),cr=carry(M);
  const day=M.days.map((_,d)=>{const c={A:0,B:0,C:0,G:0};asg.forEach(r=>{if(r[d])c[r[d]]++});return c});
  let under=0,over=0,uDays=[];
  day.forEach((c,d)=>SH.forEach(s=>{if(c[s]<R.min[s]){under+=R.min[s]-c[s];uDays.push(d)}if(c[s]>R.max[s])over+=c[s]-R.max[s]}));
  let pen=0;const per=E.map((e,i)=>{
   const r=asg[i],off=offArr(e,M),w=r.filter(Boolean).length,sc={A:0,B:0,C:0,G:0};r.forEach(x=>x&&sc[x]++);
-  let m7=0,wc=0,run=0,mr=0;r.forEach((x,d)=>{if(M.days[d].dw==1)wc=0;if(x)wc++;m7=Math.max(m7,wc);run=x?run+1:0;mr=Math.max(mr,run)});
-  let ca=0,single=0,back=0;r.forEach((x,d)=>{if(x=='A'&&d>0&&r[d-1]=='C')ca++;if(d>0&&r[d-1]&&x&&((r[d-1]=='B'&&x=='A')||(r[d-1]=='C'&&x=='B')))back++;if(!x&&d>0&&d<n-1&&r[d-1]&&r[d+1])single++});
+  let m7=0,wc=cr[i].wk,run=cr[i].run,mr=0;r.forEach((x,d)=>{if(M.days[d].dw==1)wc=0;if(x){wc++;run++;m7=Math.max(m7,wc);mr=Math.max(mr,run)}else run=0});
+  let ca=0,single=0,back=0;r.forEach((x,d)=>{const p=d>0?r[d-1]:cr[i].last;if(x=='A'&&p=='C')ca++;if((p=='B'&&x=='A')||(p=='C'&&x=='B'))back++;if(!x&&d>0&&d<n-1&&r[d-1]&&r[d+1])single++});
   const fw=M.wks.filter(([a,b])=>!r[a]&&!r[b]).length,wd=M.days.filter((x,d)=>x.we&&!r[d]).length;
   const hw=off.filter((k,d)=>hard(k)&&r[d]).length,lt=off.filter(req).length,lg=off.filter((k,d)=>req(k)&&!r[d]).length;
   const h=hon(R,e),pm=e.pref?r.filter(x=>x&&x!=e.pref).length:0,spread=h?0:Math.max(...SH.map(s=>Math.abs(sc[s]-w*f[s])));
@@ -212,7 +228,7 @@ function render(){
  const top=errs[0]||warns[0];
  $('hsum').innerHTML=top?`<b>${errs.length?'Rule break':'Warning'}:</b> ${esc(top[0])}${errs.length+warns.length>1?` <span>+${errs.length+warns.length-1} more</span>`:''} <button class="link" data-go="1">See what to do ›</button>`:has?'<b>All clear:</b> every rule and preference is met.':'';
  const li=(x,c)=>`<li class="${c}"><b>${c=='err'?'Rule break':'Warning'}:</b> ${esc(x[0])}${x[2]?` <span class="who">${esc(x[2].slice(0,6).join(', '))}${x[2].length>6?` <details><summary>and ${x[2].length-6} more</summary>${esc(x[2].slice(6).join(', '))}</details>`:''}</span>`:''}<small>${esc(x[1])}</small></li>`;
- $('iss').innerHTML=errs.map(x=>li(x,'err')).join('')+warns.map(x=>li(x,'warn')).join('')+(has&&!errs.length&&!warns.length?'<li class="good">Every rule and preference is met.</li>':'')+(!has?'<li>No roster for this month yet.</li>':'');
+ $('iss').innerHTML=errs.map(x=>li(x,'err')).join('')+warns.map(x=>li(x,'warn')).join('')+(has&&!errs.length&&!warns.length?'<li class="good">Every rule and preference is met.</li>':'')+(!has?'<li>No roster for this month yet.</li>':'')+(!S.sample&&E.length&&!carry(M).some(c=>c.known)?`<li><b>Tip:</b> the last 7 days of ${MON[pDays(M)[0].m-1]} are not entered, so days worked just before the 1st are not counted.<small><button class="link" style="padding:0" data-last>Enter the last 7 days</button></small></li>`:'');
  if(!has||!E.length){$('gridbox').innerHTML=`<div class="empty">${E.length?'No roster for '+MON[M.m-1]+' '+M.y+' yet. Press <b>Generate roster</b>.':'Add your team on the Team tab first.'}</div>`;$('sum').innerHTML='';return}
  const offs=E.map(e=>offArr(e,M));
  let h=`<thead><tr><th class="nm">Name</th>${M.days.map(x=>`<th class="${x.we?'we':''}">${x.d}<br>${WD[x.dw]}</th>`).join('')}</tr></thead><tbody>`;
@@ -230,13 +246,13 @@ function renderTeam(){
  <div class="er"><button class="x" data-del>Remove ${esc(e.name||'person')}</button></div>
 </div>`).join('');
 }
-function renderRules(){const R=S.rules;SH.forEach(s=>{$('min'+s).value=R.min[s];$('max'+s).value=R.max[s]});$('max7').value=R.max7;$('maxRun').value=R.maxRun;$('wk').value=R.wk;$('wkMin').value=R.wkMin;$('noCA').checked=R.noCA;$('mix').value=R.mix||'mixed';const M=mInfo(S.month),{full}=targets(M);$('prio').innerHTML=[`Fill every shift's minimum, every day. Never break: holidays and special days off, ${R.max7} days a week, ${R.maxRun} days in a row${R.noCA?', night straight into morning':''}.`,`Same number of working days for everyone: ${full} in ${MON[M.m-1]}. Holiday and leave first use up that week's normal ${7-R.max7} days off; only extra days lower a person's target.`,`Extra people go to the thinnest shift, up to its maximum.`,R.mix=='all'?'Equal mix of A, B and C shifts per person, worked in runs of the same shift.':'Preferred shifts for people who chose one; an even share of mornings, evenings and nights for everyone else, worked in runs of the same shift.',`Full weekends off: ${R.wk} target, ${R.wkMin} minimum, shared out fairly.`,'Weekend Requests, then Leave Requests.',`${SN.G} shift staff work Monday to Friday${ST.G?', '+ST.G:''}, with no rotation. They are not counted in A, B and C cover.`].map(t=>`<li>${esc(t)}</li>`).join('')}
-function showTab(t){tab=t;document.querySelectorAll('.t').forEach(b=>b.classList.toggle('on',b.dataset.t==t));['roster','team','rules','data'].forEach(x=>$('p-'+x).hidden=x!=t);if(t=='team')renderTeam();if(t=='rules')renderRules();if(t=='roster')render()}
+function renderRules(){const R=S.rules;SH.forEach(s=>{$('min'+s).value=R.min[s];$('max'+s).value=R.max[s]});$('max7').value=R.max7;$('maxRun').value=R.maxRun;$('wk').value=R.wk;$('wkMin').value=R.wkMin;$('noCA').checked=R.noCA;$('mix').value=R.mix||'mixed';const M=mInfo(S.month),{full}=targets(M);$('prio').innerHTML=[`Fill every shift's minimum, every day. Never break: holidays and special days off, ${R.max7} days a week, ${R.maxRun} days in a row${R.noCA?', night straight into morning':''}.`,`Days worked at the end of last month count: they use up the first week and the limit on days in a row.`,`Same number of working days for everyone: ${full} in ${MON[M.m-1]}. Holiday and leave first use up that week's normal ${7-R.max7} days off; only extra days lower a person's target.`,`Extra people go to the thinnest shift, up to its maximum.`,R.mix=='all'?'Equal mix of A, B and C shifts per person, worked in runs of the same shift.':'Preferred shifts for people who chose one; an even share of mornings, evenings and nights for everyone else, worked in runs of the same shift.',`Full weekends off: ${R.wk} target, ${R.wkMin} minimum, shared out fairly.`,'Weekend Requests, then Leave Requests.',`${SN.G} shift staff work Monday to Friday${ST.G?', '+ST.G:''}, with no rotation. They are not counted in A, B and C cover.`].map(t=>`<li>${esc(t)}</li>`).join('')}
+function showTab(t){tab=t;document.querySelectorAll('.t').forEach(b=>b.classList.toggle('on',b.dataset.t==t));['roster','team','last','rules','data'].forEach(x=>$('p-'+x).hidden=x!=t);if(t=='team')renderTeam();if(t=='last')renderLast();if(t=='rules')renderRules();if(t=='roster')render()}
 
 /* ---------- events ---------- */
 document.querySelectorAll('.t').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 document.querySelector('header').addEventListener('click',e=>{if(!e.target.closest('[data-go]'))return;showTab('roster');$('checks').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
-$('month').addEventListener('change',e=>{if(!e.target.value)return;S.month=e.target.value;changed(false);render()});
+$('month').addEventListener('change',e=>{if(!e.target.value)return;S.month=e.target.value;changed(false);render();if(tab!='roster')showTab(tab)});
 $('gen').addEventListener('click',async()=>{if(!S.emps.length){say('Add people on the Team tab first.');return}const b=$('gen');b.disabled=true;snap();await generate();b.disabled=false;changed(false);showTab('roster');const r=check(mInfo(S.month),getAsg(mInfo(S.month)));say(r.under?'Roster made, but some shifts could not be filled: see Checks.':'Roster made. Tap any cell to adjust it, it saves by itself.')});
 $('gridbox').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const M=mInfo(S.month),asg=getAsg(M),i=+b.dataset.i,d=+b.dataset.d,c=asg[i][d];snap();asg[i][d]=['A','B','C','G',''][(['A','B','C','G',''].indexOf(c)+1)%5];setAsg(M,asg);(S.manual[M.mo]??={})[S.emps[i].id+'|'+d]=1;changed();render();const nb=document.querySelector(`#grid button[data-i="${i}"][data-d="${d}"]`);nb&&nb.focus()});
 $('clr').addEventListener('click',()=>{if(!S.manual[S.month])return say('No edits to clear.');snap();delete S.manual[S.month];changed();render();say('Your edits are unpinned. Generate again to redo those cells.')});
@@ -261,6 +277,72 @@ $('addAll').addEventListener('click',()=>{const ns=$('bulk').value.split('\n').m
 document.querySelector('.rules').addEventListener('change',e=>{const t=e.target,R=S.rules;snap();const v=Math.max(0,parseInt(t.value)||0);
  if(/^m(in|ax)[ABC]$/.test(t.id))R[t.id.slice(0,3)][t.id[3]]=v;else if(t.id=='max7')R.max7=Math.min(7,Math.max(1,v));else if(t.id=='maxRun')R.maxRun=Math.min(14,Math.max(1,v));else if(t.id=='wk'||t.id=='wkMin')R[t.id]=Math.min(5,v);else if(t.id=='noCA')R[t.id]=t.checked;else if(t.id=='mix')R.mix=t.value;
  SH.forEach(s=>{if(R.max[s]<R.min[s])R.max[s]=R.min[s]});if(R.wkMin>R.wk)R.wkMin=R.wk;renderRules();changed()});
+
+/* ---------- last month: show, tap, upload, paste ---------- */
+const LC=['?','A','B','C','G','.'],lmName=c=>c=='.'?'off':c=='?'?'not entered':SN[c];
+let addable=[];
+function renderLast(){const M=mInfo(S.month),D=pDays(M),E=S.emps,own=S.prev?.[M.mo]||{},pm=MON[D[0].m-1]+' '+D[0].y,auto=E.filter(e=>!own[e.id]&&prevStr(M,e)!='???????').length;
+ $('lmh').textContent=`Last 7 days of ${pm}`;
+ $('lmsrc').textContent=!E.length?'Upload or paste a list with names and the people are added to your team too.':auto?`${auto==E.length?'Filled':auto+' of '+E.length+' people filled'} from the ${pm} roster in this app. Change anything that was different in real life.`:Object.keys(own).length?'Tap a cell to correct it.':'Nothing entered yet. Upload, paste, or tap the cells.';
+ $('lmgrid').innerHTML=E.length?`<div class="gw"><table class="lm"><thead><tr><th class="nm">Name</th>${D.map(x=>`<th class="${x.dw==0||x.dw==6?'we':''}">${x.d} ${MON[x.m-1]}<br>${WD[x.dw]}</th>`).join('')}</tr></thead><tbody>${E.map((e,i)=>`<tr><th class="nm">${esc(e.name||'Unnamed')}</th>${[...prevStr(M,e)].map((c,d)=>`<td><button class="${c=='?'?'cU':c=='.'?'cW':'c'+c}" data-li="${i}" data-ld="${d}" aria-label="${esc(e.name)} ${fmt(D[d].key)}: ${lmName(c)}">${c=='?'?'':c=='.'?'Off':c}</button></td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+$('lmgrid').addEventListener('click',e=>{const b=e.target.closest('[data-li]');if(!b)return;const M=mInfo(S.month),em=S.emps[+b.dataset.li],d=+b.dataset.ld,s=[...prevStr(M,em)];snap();s[d]=LC[(LC.indexOf(s[d])+1)%6];((S.prev??={})[M.mo]??={})[em.id]=s.join('');changed();renderLast();document.querySelector(`[data-li="${b.dataset.li}"][data-ld="${d}"]`)?.focus();say('Press Generate roster when the 7 days are right.')});
+$('iss').addEventListener('click',e=>{if(e.target.closest('[data-last]')){showTab('last');$('p-last').scrollIntoView()}});
+
+/* read a table from text (CSV, or cells pasted from a spreadsheet) */
+function table(t){t=t.replace(/^\ufeff/,'');
+ /* typed by hand with spaces only: the last 7 words are the days */
+ if(!/[\t,;]/.test(t))return t.split(/\r?\n/).map(r=>r.trim().split(/\s+/)).map(w=>w.length>7?[w.slice(0,-7).join(' '),...w.slice(-7)]:w);
+ const l=t.split('\n',5).join('\n'),sep=l.includes('\t')?'\t':(l.split(';').length>l.split(',').length?';':','),rows=[];let r=[],c='',q=false;
+ for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=x}else if(x=='"'&&!c)q=true;else if(x==sep){r.push(c);c=''}else if(x=='\n'){r.push(c);rows.push(r);r=[];c=''}else if(x!='\r')c+=x}
+ r.push(c);rows.push(r);return rows.map(r=>r.map(c=>c.trim()))}
+/* read the sheets of an .xlsx file: a zip with XML inside */
+async function xlsx(buf){const v=new DataView(buf),F={},td=new TextDecoder();let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!=0x06054b50)e--;if(e<0)throw 0;
+ let p=v.getUint32(e+16,true);for(let k=v.getUint16(e+10,true);k--;){const nl=v.getUint16(p+28,true),lo=v.getUint32(p+42,true),n=td.decode(new Uint8Array(buf,p+46,nl));F[n]={m:v.getUint16(p+10,true),a:lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),z:v.getUint32(p+20,true)};p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true)}
+ const xml=async n=>{const f=F[n];if(!f)return null;const b=new Blob([new Uint8Array(buf,f.a,f.z)]);return new DOMParser().parseFromString(f.m?await new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():await b.text(),'text/xml')};
+ const tx=n=>[...n.getElementsByTagName('t')].filter(t=>t.parentNode.nodeName!='rPh').map(t=>t.textContent).join(''),ss=await xml('xl/sharedStrings.xml'),str=ss?[...ss.getElementsByTagName('si')].map(tx):[],out=[];
+ for(const n of Object.keys(F).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>a.match(/\d+/)-b.match(/\d+/))){const rows=[];
+  for(const r of [...(await xml(n)).getElementsByTagName('row')].slice(0,2000)){const a=[];for(const c of r.getElementsByTagName('c')){let k=0;for(const x of (c.getAttribute('r')||'').replace(/\d/g,''))k=k*26+x.charCodeAt(0)-64;k=k?k-1:a.length;if(k>400)continue;const t=c.getAttribute('t'),w=c.getElementsByTagName('v')[0]?.textContent??'';a[k]=(t=='s'?str[+w]??'':t=='inlineStr'?tx(c):w).trim()}rows.push(Array.from(a,x=>x??''))}
+  out.push(rows)}
+ return out}
+/* one cell of an old roster -> A B C G . or '?' when it cannot be read */
+function code(c){const u=c.toUpperCase().replace(/\s+/g,' ').trim(),l=u.toLowerCase();if(!u)return'';
+ if('ABCG'.includes(u)&&u.length==1)return u;for(const k in SN)if(l==SN[k].toLowerCase()||l==SN[k].toLowerCase()+' shift'||l==k.toLowerCase()+' shift'||l==k.toLowerCase()+' : '+SN[k].toLowerCase()||l=='shift '+k.toLowerCase())return k;
+ const old={M:'A',E:'B',N:'C',GEN:'G'}[u];if(old)return old;
+ return/^(\.|-|–|—|O|OFF|DAY OFF|W|WO|W\/O|W\.O\.?|W-O|WEEK ?-?OFF|WEEKLY OFF|WEEKEND|H|PH|HOLIDAY|S|L|LEAVE|PL|CL|SL|EL|AL|BL|ML|CO|COMP ?-?OFF|LOP|ABSENT|REST)$/.test(u)?'.':'?'}
+/* the date a heading stands for: [full date or '', day number] */
+function headDate(c){let m;if(m=c.match(/^(\d{4})-(\d\d)-(\d\d)/))return[m[0],+m[3]];
+ if(/^\d+(\.0+)?$/.test(c)){const n=+c;if(n>=20000&&n<80000)return[new Date(Date.UTC(1899,11,30+n)).toISOString().slice(0,10),0];return n>=1&&n<=31?['',n]:null}
+ if(m=c.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/)){const y=m[3].length==2?'20'+m[3]:m[3],[d,mo]=+m[2]>12?[m[2],m[1]]:[m[1],m[2]];return[`${y}-${p2(mo)}-${p2(d)}`,+d]}
+ if(m=c.match(/^(\d{1,2})[\/.-](\d{1,2})$/))return['',+m[2]>12?+m[2]:+m[1],+m[2]>12?+m[1]:+m[2]];
+ const mo=MON.findIndex(x=>new RegExp('(^|[^a-z])'+x,'i').test(c));m=c.match(/(?:^|\D)(\d{1,2})(?:\D|$)/);return m&&c.length<=20&&(mo>=0||/^(\d{1,2}\s*)?(mon|tue|wed|thu|fri|sat|sun|[mtwfs])[a-z]*\W*(\d{1,2})?$/i.test(c))?['',+m[1],mo>=0?mo+1:0]:null}
+const nk=s=>String(s).toLowerCase().replace(/\s+/g,' ').trim();
+/* find names and the last 7 days in a table; returns {rows,bad} or an error text */
+function readLast(T,M){const D=pDays(M),team=new Set(S.emps.map(e=>nk(e.name)));let col=null,at=-1,other=0;
+ for(let r=0;r<Math.min(T.length,20)&&!col;r++){const h=T[r].map(headDate),c=D.map(x=>h.findIndex(y=>y&&(y[0]?y[0]==x.key:y[1]==x.d&&(!y[2]||y[2]==x.m))));other=Math.max(other,h.filter(y=>y&&y[0]).length);if(c.filter(k=>k>=0).length>=4){col=c;at=r}}
+ if(!col&&other>=3)return`That list has dates, but not ${fmt(D[0].key)} to ${fmt(D[6].key)}. Check the month at the top of the page.`;
+ let body=T.slice(at+1).filter(r=>r.some(Boolean));
+ if(!col){const w=Math.max(0,...body.map(r=>r.length));if(w<8)return'Each line needs a name and then 7 days, oldest day first.';col=D.map((_,i)=>w-7+i)}
+ const first=Math.min(...col.filter(k=>k>=0));let nc=0,bs=-1;for(let k=0;k<first;k++){const v=body.map(r=>r[k]||''),sc=v.filter(x=>team.has(nk(x))).length*10+v.filter(x=>/\p{L}{2}/u.test(x)&&!/\d{2}/.test(x)).length;if(sc>bs){bs=sc;nc=k}}
+ const rows=[],bad=new Set();for(const r of body){const name=(r[nc]||'').replace(/^'(?=[=+\-@])/,'').slice(0,60),v=col.map(k=>k<0?null:r[k]||'');if(!/\p{L}/u.test(name)||/^(name|employee|employee name|staff|total)$/i.test(name)||!v.some(Boolean))continue;
+  const cs=v.map(x=>x===null?'?':code(x)||'.');cs.forEach((c,i)=>{if(c=='?'&&v[i])bad.add(v[i].slice(0,12))});if(cs.every(c=>c=='?'))continue;rows.push({name,s:cs.join('')})}
+ return rows.length?{rows,bad:[...bad]}:'No names with shifts were found in that list.'}
+const addEmp=(()=>{let k=0;return n=>{const e={id:'e'+(Date.now()+k++).toString(36),name:n,pref:'',off:[]};S.emps.push(e);return e}})();
+function takeLast(res){if(typeof res=='string'){$('lmres').innerHTML='';say(res);$('lmres').textContent=res;return}
+ const fresh=S.sample||!S.emps.length;snap();if(fresh){const o=S;S=blank();S.month=o.month;S.rules=o.rules}
+ const by={},P=((S.prev??={})[S.month]??={});S.emps.forEach(e=>(by[nk(e.name)]??=[]).push(e));addable=[];let n=0;
+ for(const r of res.rows){let e=by[nk(r.name)]?.shift();if(!e&&fresh&&S.emps.length<MAXP)e=addEmp(r.name);if(e){P[e.id]=r.s;n++}else addable.push(r)}
+ changed();render();renderLast();const left=S.emps.length-n;
+ $('lmres').innerHTML=`<b>${fresh?`${n} people added, with their last 7 days.`:`Last 7 days filled in for ${n} of ${S.emps.length} people.`}</b>${left>0?` ${left} ${left>1?'people were':'person was'} not in the list.`:''}${res.bad.length?` Not understood and left empty: ${esc(res.bad.slice(0,6).join(', '))}. Tap those cells to set them.`:''}${addable.length?` <span>In the list but not in your team: ${esc(addable.slice(0,5).map(r=>r.name).join(', '))}${addable.length>5?' and '+(addable.length-5)+' more':''}. <button id="lmadd">Add ${addable.length>1?'these '+addable.length+' people':'this person'} to the team</button></span>`:''}`;
+ say('Check the 7 days, then press Generate roster.')}
+$('lmres').addEventListener('click',e=>{if(e.target.id!='lmadd')return;if(S.emps.length+addable.length>MAXP){say(`Up to ${MAXP} people per roster.`);return}snap();const P=((S.prev??={})[S.month]??={});addable.forEach(r=>P[addEmp(r.name).id]=r.s);const n=addable.length;addable=[];changed();render();renderLast();$('lmres').textContent=`${n} ${n>1?'people':'person'} added to the team.`});
+$('lmup').addEventListener('click',()=>$('lmf').click());
+$('lmf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>5e6){say('That file is too big. Keep it under 5 MB.');return}
+ const M=mInfo(S.month);let res='This file could not be read. Save it as Excel (.xlsx) or CSV and try again.';
+ try{const buf=await f.arrayBuffer(),h=new Uint8Array(buf,0,Math.min(4,buf.byteLength));if(h[0]==0x50&&h[1]==0x4b){for(const T of await xlsx(buf)){res=readLast(T,M);if(typeof res!='string')break}}else if(h[0]!=0xd0)res=readLast(table(new TextDecoder().decode(buf)),M)}catch(x){}
+ takeLast(res)});
+$('lmgo').addEventListener('click',()=>{const t=$('lmtxt').value;if(!t.trim()){say('Paste the names and 7 days first.');return}const r=readLast(table(t),mInfo(S.month));takeLast(r);if(typeof r!='string')$('lmtxt').value=''});
+$('lmtpl').addEventListener('click',async()=>{const M=mInfo(S.month),q=v=>{if(/^[=+\-@]/.test(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},ns=S.emps.length&&!S.sample?S.emps.map(e=>q(e.name)+','+[...prevStr(M,e)].map(c=>c=='?'?'':c=='.'?'Off':c).join(',')):['Name 1,A,A,A,Off,Off,B,B','Name 2,Off,Off,C,C,C,C,C'];if(await saveFile(`last-7-days-${pMo(M)}.csv`,'\ufeff'+[['Name',...pDays(M).map(x=>x.key)].join(','),...ns].join('\n'),'text/csv'))say(NA?'':'Sheet downloaded. Fill it in with A, B, C, G or Off, then upload it here.')});
+$('lmclr').addEventListener('click',()=>{if(!S.prev?.[S.month]){say('Nothing entered to clear.');return}snap();delete S.prev[S.month];addable=[];$('lmres').textContent='';changed();render();renderLast();say('Cleared. Undo brings it back.')});
 
 /* ---------- my data ---------- */
 const reload=()=>{showTab(tab);$('samplebar').hidden=!S.sample};

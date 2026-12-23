@@ -23,6 +23,7 @@ WHAT IT DOES
 • Keeps shift preferences, holidays, birthdays and special days off
 • Gives leave and weekend requests when cover allows
 • Limits days in a week and days in a row
+• Carries on from the last 7 days of last month: upload Excel or CSV, or tap them in
 • Never puts a morning shift straight after a night shift
 
 YOU STAY IN CONTROL

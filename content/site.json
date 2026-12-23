@@ -69,6 +69,10 @@
       "a": "Yes. By default nobody works more than 5 days in a Monday to Sunday week, or more than 5 days back to back. You can change both limits on the Rules tab."
     },
     {
+      "q": "Can I plan next month if I already have a roster for last month?",
+      "a": "Yes. On the Last Month tab, upload an Excel or CSV file, paste the list, or tap in the last 7 days for each person. The new month then counts those days: nobody goes over the limit of days in a row across the month end, and nobody starts a morning shift straight after a night. If last month was made in Shift Roster, it is filled in for you."
+    },
+    {
       "q": "How are weekends off shared?",
       "a": "The target is 2 full weekends off a month for each person, with a minimum of 1. Shift cover comes first, so when the team is small the roster gives everyone 1 weekend before anyone gets 2."
     },

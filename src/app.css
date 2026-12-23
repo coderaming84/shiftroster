@@ -119,3 +119,15 @@ button.fig:hover span{text-decoration:underline}
 #gridbox{min-height:min(72vh,560px)}
 .rules p{margin:0 0 10px}
 button:disabled{opacity:.45;cursor:default}
+.lm{border-collapse:separate;border-spacing:0;font-size:13px}
+.lm th,.lm td{padding:0;text-align:center;border-bottom:1px solid var(--line)}
+.lm thead th{position:sticky;top:0;background:var(--bg);z-index:2;padding:6px 4px;font-weight:500;line-height:1.25}
+.lm thead th.we{background:var(--we)}
+.lm th.nm{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;padding:0 10px;min-width:96px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500;border-right:1px solid var(--line)}
+.lm thead th.nm{z-index:3}
+.lm td button{width:44px;height:40px;min-height:0;padding:0;border:0;border-radius:4px;font-size:13px;margin:2px}
+.lm .cU{background:none;border:1px dashed var(--mut)}
+.pst{margin:14px 0}.pst summary{cursor:pointer;font-weight:600;padding:8px 0}.pst textarea{display:block;width:100%;max-width:760px;min-height:120px;margin:6px 0 10px}
+#lmres:not(:empty){padding:10px 14px;border-radius:10px;background:var(--we);border:1px solid var(--line)}
+#lmgrid{margin-top:12px}#lmgrid .gw{width:fit-content;max-width:100%}
+@media(max-width:480px){.lm td button{width:34px;margin:2px 1px}.lm th.nm{max-width:98px;padding:0 6px}.lm thead th{padding:6px 0}}

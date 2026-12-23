@@ -52,7 +52,7 @@ The [free shift roster generator](/) follows these steps for you and lists anyth
 ## What to check before you publish the roster
 
 - Every shift has its minimum every day, including the first and last day of the month.
-- Runs of working days that cross into the next month are still within the limit.
+- Runs of working days that cross the month end are still within the limit. Look at the last 7 days of the old roster: someone who worked the last 4 days of the month can only work 1 more day before a day off under a 5-day limit.
 - Nobody goes from a night shift into a morning shift.
 - People can see their own hours, and have time to swap.
 - The hours, rest breaks and night work rules in your country are met. These differ by place and by industry, so check the local law.

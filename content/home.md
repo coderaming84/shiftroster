@@ -2,12 +2,13 @@
 
 Shift Roster plans a full month for a team that works around the clock. Enter your people once, press Generate roster, and it fills the **A (morning), B (evening) and C (night)** shifts every day while keeping rest days, leave and weekends under control. It is made for support desks, hospitals, factories, security teams, hotels and control rooms.
 
-### Make a roster in four steps
+### Make a roster in five steps
 
 1. **Add your team.** Open the Team tab and paste the names, one per line. Set a preferred shift for anyone who has one.
 2. **Enter days off.** Holidays and birthdays are always kept. Leave Requests and Weekend Requests are given when cover allows.
-3. **Set the rules.** Choose the minimum people for each shift, the most days in a week and in a row, and how many weekends off to aim for.
-4. **Generate.** Check the result, tap any cell to change it, and download it for Excel or Google Sheets.
+3. **Add last month's final 7 days.** On the Last Month tab, upload your old roster from Excel or tap the days in. The new month then carries on correctly from the old one.
+4. **Set the rules.** Choose the minimum people for each shift, the most days in a week and in a row, and how many weekends off to aim for.
+5. **Generate.** Check the result, tap any cell to change it, and download it for Excel or Google Sheets.
 
 ### What makes the roster fair
 

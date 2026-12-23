@@ -7,7 +7,7 @@
  <p class="wrap hsum" id="hsum"></p>
 </header>
 <nav class="tabs wrap">
- <button class="t on" data-t="roster">Roster</button><button class="t" data-t="team">Team</button><button class="t" data-t="rules">Rules</button><button class="t" data-t="data">My Data</button>
+ <button class="t on" data-t="roster">Roster</button><button class="t" data-t="team">Team</button><button class="t" data-t="last">Last Month</button><button class="t" data-t="rules">Rules</button><button class="t" data-t="data">My Data</button>
  <span class="sp"></span>
  <span id="saved" class="saved" role="status">Saved on this device</span><button id="undo" disabled>Undo</button>
 </nav>
@@ -32,6 +32,19 @@
   <div class="addbar"><textarea id="bulk" aria-label="New names" placeholder="Add people: paste names, one per line"></textarea><button id="addAll" class="pri">Add people</button></div>
   <p class="note">Holiday and Birthday / Special Day off = always off. Leave Request and Weekend Request = given off when cover allows (weekend requests first). For a Weekend Request, pick the Saturday or Sunday and the whole weekend is added.</p>
   <div class="emps" id="emps"></div>
+ </div>
+</section>
+<section class="pane" id="p-last" hidden>
+ <div class="wrap">
+  <h2 id="lmh" style="margin-top:22px">Last 7 days of last month</h2>
+  <p>Shifts worked just before the 1st count when the month is planned: the days-in-a-row limit, the first week, and no morning straight after a night.</p>
+  <div class="row"><button id="lmup" class="pri">Upload Excel or CSV</button><input type="file" id="lmf" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><button id="lmtpl">Download a sheet to fill in</button><button id="lmclr">Clear</button></div>
+  <p class="note">One row per person: name, then the days. A roster for the whole month works too, if it has dates or day numbers along the top. An empty cell counts as off. The file is read on your device and not sent anywhere.</p>
+  <details class="pst"><summary>Or paste from Excel or Google Sheets</summary><textarea id="lmtxt" aria-label="Names and 7 days" placeholder="Asha  A  A  A  Off  Off  B  B"></textarea><button id="lmgo">Read the pasted list</button></details>
+  <p id="lmres" role="status"></p>
+  <p class="note" id="lmsrc"></p>
+  <div id="lmgrid"></div>
+  <p class="note">Tap a cell to change it: empty → A → B → C → G → Off.</p>
  </div>
 </section>
 <section class="pane" id="p-rules" hidden>
