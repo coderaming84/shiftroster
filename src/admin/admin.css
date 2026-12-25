@@ -22,7 +22,7 @@ form{display:grid;gap:14px}label{display:block;font-weight:600;font-size:15px}la
 label input,label select,label textarea{font-weight:400}
 .code{font:600 20px/1.4 ui-monospace,Menlo,Consolas,monospace!important;letter-spacing:.02em;text-align:center}p{margin:0 0 10px}
 /* Overview, Instructions, Files and Launch list */
-#tabs{display:grid;gap:0;border:0}.tg{display:flex;gap:4px 14px;align-items:center;border-bottom:1px solid var(--line)}.tg>span{flex:0 0 112px;color:var(--mut);font-size:14px}.tg>div{display:flex;flex-wrap:wrap;gap:0 10px}
+#tabs{display:grid;gap:0;border:0}.tg{display:flex;gap:4px 8px;align-items:center;border-bottom:1px solid var(--line)}.tg>span{flex:0 0 104px;color:var(--mut);font-size:14px}.tg>div{display:flex;flex-wrap:wrap;gap:0 4px}
 @media(max-width:640px){.tg{display:block;padding-top:8px}.tg>div{gap:0 6px}}
 .dot{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--org);color:#10223a;font-size:14px;line-height:22px;text-align:center}
 a{color:light-dark(#0b5cad,#8cc8ff)}#msg.ok{color:light-dark(#17693a,#8fe3a4);font-weight:600}
