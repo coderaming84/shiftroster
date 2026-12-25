@@ -178,10 +178,6 @@ for (const p of pages) {
 write('guides/index.html', frame({ url: '/guides/', title: `Shift Roster Guides: 24/7 Cover, Rotation and Weekends`, desc: 'Short, practical guides to planning 24/7 shift rosters: staff numbers, rotation patterns, fair shares, shift timings and weekends off.', ads: false, ld: [crumbs(['Shift Roster', '/'], ['Guides', '/guides/'])], body: `<main id="main" class="wrap prose page"><h1>Guides to planning shift rosters</h1><p>Short answers with worked numbers, for anyone who plans a team that never closes.</p><ul class="cards">${guides.map(g => `<li><a href="${g.url}"><b>${esc(g.title)}</b><span>${esc(g.description)}</span></a></li>`).join('')}</ul></main>` }));
 write('404.html', frame({ url: '/404.html', title: `Page not found | ${C.siteName}`, desc: 'This page does not exist.', noindex: true, body: '<main id="main" class="wrap prose page"><h1>Page not found</h1><p>The address may be old or mistyped. Try the <a href="/">roster generator</a> or the <a href="/guides/">guides</a>.</p></main>' }));
 
-/* ---------- admin page ---------- */
-const admCss = asset('admin.css', min(faces + read('src/admin/admin.css'), 'css')), admJs = asset('admin.js', min(read('src/admin/desk.js') + read('src/admin/admin.js'), 'js'));
-write('perunna/index.html', read('src/admin/index.html').replace('{{css}}', admCss).replace('{{js}}', admJs).replace('{{repo}}', esc(process.env.GITHUB_REPOSITORY || C.repo || '')).replace('{{desk}}', esc(C.desk || (process.env.GITHUB_REPOSITORY || C.repo) + '-admin')).replace('{{logo}}', logo));
-
 /* ---------- files for search engines, AI assistants and ads ---------- */
 const urls = [['/', newest], ['/guides/', newest], ...pages.map(p => [p.url, p.updated])];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `<url><loc>${C.baseUrl}${u}</loc><lastmod>${d}</lastmod></url>`).join('\n')}\n</urlset>\n`);

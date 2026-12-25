@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Shift Roster: free 24/7 shift roster generator (website, admin page and Android app).",
+  "description": "Shift Roster: free 24/7 shift roster generator (website and Android app).",
   "scripts": {
     "build": "node build.mjs",
     "build:app": "node build.mjs --app",
