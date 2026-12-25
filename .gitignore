@@ -3,5 +3,6 @@ dist/
 www/
 *.jks
 *.keystore
+!android/app/test-app.keystore
 keystore.properties
 .DS_Store

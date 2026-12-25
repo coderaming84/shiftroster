@@ -1,0 +1,4 @@
+- Every link at the bottom of My Data opens inside the app: how to use, privacy policy, terms, guides and contact.
+- These pages and the staffing calculator work without internet.
+- The app no longer asks you to install it again.
+- Back returns you to where you were.

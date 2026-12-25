@@ -5,11 +5,11 @@
      could try passwords on it at leisure. This page therefore makes that password itself: 20 random characters, about 99 bits. */
 (()=>{
 if(top!==self){document.body.textContent='';return}
-const $=i=>document.getElementById(i),REPO=document.body.dataset.repo,API='https://api.github.com/repos/'+REPO,K='sr.admin.key',BR='main',LF='content/admin-login.json';
-let token='',shared=null,made='',head='',C=null,C0='',files={},files0={},uploads={},tab='text',open=null,idle;
+const $=i=>document.getElementById(i),REPO=document.body.dataset.repo,DESK=document.body.dataset.desk,API='https://api.github.com/repos/',K='sr.admin.key',BR='main',LF='content/admin-login.json';
+let token='',shared=null,made='',head='',C=null,C0='',files={},files0={},uploads={},tab='home',open=null,idle;
 document.querySelectorAll('.rn').forEach(x=>x.textContent=REPO.split('/')[1]);
-const msg=(t,e)=>{$('msg').textContent=t||'';$('msg').className=e?'e':''};
-const el=(t,p={},...k)=>{const n=document.createElement(t);for(const a in p)a.startsWith('on')?n.addEventListener(a.slice(2),p[a]):a in n&&a!='list'?n[a]=p[a]:n.setAttribute(a,p[a]);n.append(...k.filter(x=>x!=null));return n};
+const msg=(t,e)=>{$('msg').textContent=t||'';$('msg').className=e===1?'e':e||''};
+const el=(t,p={},...k)=>{const n=document.createElement(t);for(const a in p)if(p[a]!=null)a.startsWith('on')?n.addEventListener(a.slice(2),p[a]):a in n&&a!='list'?n[a]=p[a]:n.setAttribute(a,p[a]);n.append(...k.flat().filter(x=>x!=null&&x!==false));return n};
 
 /* ---------- key storage ---------- */
 const b64=u=>{let s='';new Uint8Array(u).forEach(b=>s+=String.fromCharCode(b));return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -21,31 +21,43 @@ const AB='abcdefghjkmnpqrstuvwxyz23456789',plain=p=>p.toLowerCase().replace(/[^a
 /* a random password without look-alike letters, every character equally likely */
 const makePw=()=>{let s='';while(s.length<20)for(const x of crypto.getRandomValues(new Uint8Array(32)))if(x<248&&s.length<20)s+=AB[x%31];return s.match(/.{5}/g).join('-')};
 /* the login file for all devices: an object, null when there is none, undefined when GitHub could not be reached */
-async function readShared(){try{const r=await fetch(API+'/contents/'+LF,{cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'}});if(r.status==404)return null;if(!r.ok)return;const o=await r.json();return o&&o.s&&o.i&&o.d?o:null}catch(e){}}
+async function readShared(){try{const r=await fetch(API+REPO+'/contents/'+LF,{cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'}});if(r.status==404)return null;if(!r.ok)return;const o=await r.json();return o&&o.s&&o.i&&o.d?o:null}catch(e){}}
 async function unlock(pw){const l=localStorage.getItem(K);
  if(shared&&plain(pw))try{return await unseal(shared,plain(pw))}catch(e){}
  return unseal(JSON.parse(l),pw)}
 
 /* ---------- GitHub ---------- */
-async function gh(path,opt={}){
- const r=await fetch(API+path,{...opt,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,...(opt.body?{'Content-Type':'application/json'}:{})}});
- if(!r.ok){const e=new Error({401:'GitHub does not accept this key. It may have expired: set up this device again.',403:'This key is not allowed to do that. Give it Contents: Read and write.',404:`This key cannot see ${REPO}. Give it access to that repository.`,409:'conflict',422:'conflict'}[r.status]||'GitHub answered with error '+r.status);e.status=r.status;throw e}
- return r.json()}
+async function ghAt(repo,path,opt={}){let r;
+ try{r=await fetch(API+repo+path,{...opt,cache:'no-store',headers:{Accept:opt.raw?'application/vnd.github.raw+json':'application/vnd.github+json',Authorization:'Bearer '+token,...(opt.body?{'Content-Type':'application/json'}:{})}})}catch(e){throw Object.assign(new Error('No connection to GitHub. Check the internet and try again.'),{status:0})}
+ if(!r.ok){const e=new Error({401:'GitHub does not accept this key. It may have expired: set up this device again.',403:`This key is not allowed to do that in ${repo.split('/')[1]}. Make a new key with "Forgot the password, or use a new key".`,404:`This key cannot see ${repo}. Give it access to that repository.`,409:'conflict',422:'conflict'}[r.status]||'GitHub answered with error '+r.status+'.');e.status=r.status;throw e}
+ return opt.raw?r.blob():r.status==204?null:r.json()}
+const gh=(p,o)=>ghAt(REPO,p,o);
 const utf=b=>new TextDecoder().decode(un(b.replace(/\s/g,'')));
 async function load(){
- msg('Loading…');
+ msg('Loading…');await loadSite();await desk.enter();
+ $('login').hidden=$('setup').hidden=true;$('ed').hidden=$('out').hidden=false;msg('');draw()}
+async function loadSite(){
  const repo=await gh('');if(!repo.permissions?.push)throw new Error('This key can read the site but not change it. Give it Contents: Read and write.');
  head=(await gh('/git/ref/heads/'+BR)).object.sha;
  const t=await gh(`/git/trees/${head}?recursive=1`),want=t.tree.filter(x=>x.path=='content/site.json'||x.path=='content/home.md'||/^content\/pages\/[^/]+\.md$/.test(x.path));
  files={};await Promise.all(want.map(async x=>{files[x.path]=utf((await gh('/git/blobs/'+x.sha)).content)}));
  C=JSON.parse(files['content/site.json']);delete files['content/site.json'];
- C0=JSON.stringify(C);files0={...files};uploads={};open=null;
- $('login').hidden=$('setup').hidden=true;$('ed').hidden=$('out').hidden=false;msg('');draw()}
+ C0=JSON.stringify(C);files0={...files};uploads={};open=null}
+/* a new GitHub key, locked with the password already in use, and kept in the same place as the old one */
+async function rekey(t,pw){
+ let all=false;if(shared&&plain(pw))try{await unseal(shared,plain(pw));all=true}catch(e){}
+ if(!all)try{await unseal(JSON.parse(localStorage.getItem(K)),pw)}catch(e){throw new Error('Wrong password.')}
+ const old=token;token=t;
+ try{const repo=await gh('');if(!repo.permissions?.push)throw new Error('This key cannot change the site. Check steps 2 and 3.');
+  if(all){const o=await seal(t,plain(pw));await commit([{path:LF,content:JSON.stringify(o)+'\n'}],'Admin page: password login');shared=o}else localStorage.setItem(K,JSON.stringify(await seal(t,pw)))
+ }catch(e){token=old;throw e.message=='conflict'?new Error('The site was changed somewhere else since you opened this page. Lock and unlock, then try again.'):e}}
+const keyLink='https://github.com/settings/personal-access-tokens/new?'+new URLSearchParams({name:'Shift Roster admin page',description:'Used only by shiftroster.customercareone.com/perunna',expires_in:'365',contents:'write',issues:'write',pull_requests:'write',actions:'write'});
+$('mktok').href=keyLink;$('dn').textContent=DESK.split('/')[1];
 const changes=()=>{const o=[];if(JSON.stringify(C)!=C0)o.push({path:'content/site.json',content:JSON.stringify(C,null,2)+'\n'});
  for(const f in files)if(files[f]!==files0[f])o.push({path:f,content:files[f]});
  for(const f in files0)if(!(f in files))o.push({path:f,del:true});
  for(const f in uploads)if(JSON.stringify(C).includes(f.replace('content','')))o.push({path:f,b64:uploads[f]});return o};
-const mark=()=>{const n=changes().length;$('pub').disabled=$('disc').disabled=!n;$('st').textContent=n?'You have changes that are not published yet.':'Everything is published.'};
+const mark=()=>{const n=changes().length;$('pub').disabled=$('disc').disabled=!n;$('st').textContent=n?'You have website changes that are not published yet.':'Everything is published.';$('bar').hidden=!n&&!(tab in P)};
 /* one commit on top of the version that was loaded; never overwrites someone else's change */
 async function commit(ch,text){
   const now=(await gh('/git/ref/heads/'+BR)).object.sha;
@@ -137,12 +149,14 @@ function pagesPane(){
   card('Guides',el('ul',{className:'pl'},...L.filter(x=>x.h.type=='guide').map(x=>li(x.f,x.h.title,'/'+x.f.split('/').pop().replace('.md','')+'/'))),el('button',{onclick(){const t=(prompt('Title of the new guide')||'').trim();if(!t)return;const s=t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60),f=`content/pages/${s}.md`;if(!s||['perunna','guides','assets','ads'].includes(s)||f in files){msg('Choose a different title: that address is already used.',1);return}files[f]=join({title:t,seoTitle:'',description:'',type:'guide',order:L.length+1,updated:day(),ads:'true'},'Write the short answer first, in one or two sentences.\n\n## First heading\n\nText.\n');open=f;msg('');draw()}},'Add a guide')),
   card('Other pages',el('ul',{className:'pl'},...L.filter(x=>x.h.type!='guide').map(x=>li(x.f,x.h.title,'/'+x.f.split('/').pop().replace('.md','')+'/'))))]}
 const back=()=>el('button',{onclick(){open=null;draw()}},'Back to the list'),fmtHelp=()=>hint('Formatting: ## makes a heading, **text** is bold, - starts a list item, [words](https://address) makes a link. Leave lines with {{ }} as they are.');
-function draw(){
- $('tabs').replaceChildren(...Object.keys(P).map(k=>el('button',{role:'tab','aria-selected':String(k==tab),onclick(){tab=k;open=null;msg('');draw()}},P[k][0])));
- $('pane').replaceChildren(...P[tab][1]().filter(Boolean));mark()}
+const go=k=>{tab=k;open=null;desk.at(k);msg('');draw();scrollTo(0,0)};
+const desk=Desk({el,msg,ghAt,SITE:REPO,DESK,b64,keyLink,rekey,redraw:()=>draw(),go,tabs:()=>tabs(),afterMerge:async()=>{if(!changes().length)await loadSite()}});
+const group=(name,O)=>el('div',{className:'tg'},el('span',{},name),el('div',{role:'tablist','aria-label':name},Object.keys(O).map(k=>{const n=k=='tell'?desk.waiting():0;return el('button',{role:'tab',type:'button','data-t':k,'aria-selected':String(k==tab),onclick(){go(k)}},O[k][0],n?el('span',{className:'dot','aria-label':n+' waiting for you'},String(n)):null)})));
+function tabs(){const n=desk.waiting(),f=document.activeElement?.dataset?.t;document.title=(n?`(${n}) `:'')+'Admin | Shift Roster';$('tabs').replaceChildren(group('App and Claude',desk.P),group('Website',P));if(f)$('tabs').querySelector(`[data-t=${f}]`)?.focus({preventScroll:true})}
+function draw(){tabs();const d=tab in desk.P;$('pane').replaceChildren(...(d?desk.pane(tab):P[tab][1]()).flat().filter(Boolean));mark()}
 
 /* ---------- sign in and out ---------- */
-const gate=async renew=>{token='';made='';C=null;files={};uploads={};$('ed').hidden=$('out').hidden=true;$('pane').replaceChildren();$('login').hidden=$('setup').hidden=true;
+const gate=async renew=>{desk.leave();tab='home';token='';made='';C=null;files={};uploads={};$('ed').hidden=$('out').hidden=true;$('pane').replaceChildren();$('login').hidden=$('setup').hidden=true;
  if(!renew){const s=await readShared();if(C)return;if(s!==undefined)shared=s;else if(!localStorage.getItem(K))msg('GitHub could not be reached to look for your login. Check the connection and refresh the page.',1)}
  const has=!renew&&!!(shared||localStorage.getItem(K));$('login').hidden=!has;$('setup').hidden=has;$('goback').hidden=!renew;(has?$('pw'):$('tok')).focus()};
 $('unlock').addEventListener('submit',async e=>{e.preventDefault();msg('Unlocking…');const pw=$('pw').value;$('pw').value='';try{token=await unlock(pw)}catch(x){msg('Wrong password.',1);return}try{await load()}catch(x){token='';msg(x.message,1)}});
@@ -153,8 +167,8 @@ const leave=()=>!C||!changes().length||confirm('You have changes that are not pu
 $('out').addEventListener('click',()=>{if(leave()){msg('Locked.');gate()}});
 $('disc').addEventListener('click',()=>{if(confirm('Discard all changes since the last publish?')){C=JSON.parse(C0);files={...files0};uploads={};open=null;msg('');draw()}});
 $('pub').addEventListener('click',publish);
-addEventListener('beforeunload',e=>{if(C&&changes().length)e.preventDefault()});
+addEventListener('beforeunload',e=>{if(C&&changes().length||desk.busy())e.preventDefault()});
 /* lock by itself after 30 minutes without use, unless there is unpublished work */
-const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(C&&!changes().length&&!made){gate();msg('Locked after 30 minutes without use.')}},18e5)};['pointerdown','keydown'].forEach(x=>addEventListener(x,poke));poke();
+const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(C&&!changes().length&&!made&&!desk.busy()){gate();msg('Locked after 30 minutes without use.')}},18e5)};['pointerdown','keydown'].forEach(x=>addEventListener(x,poke));poke();
 gate();
 })();

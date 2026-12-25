@@ -9,7 +9,7 @@
 
 ## 2. Admin page
 
-Open `/perunna` and follow the steps there once. Then open the **Login** tab and turn on password login: from then on the password alone opens the page on every device. The GitHub key needs access to this repository only, with Contents: Read and write.
+Open `/perunna` and follow the steps there once. Then open the **Login** tab and turn on password login: from then on the password alone opens the page on every device. The GitHub key needs access to `shiftroster` and the private `shiftroster-admin`, with Contents, Issues, Pull requests and Actions: Read and write. The link on the page fills this in. How instructions work: [ADMIN.md](ADMIN.md).
 Give the key an end date. When it expires, make a new one, choose "Forgot the password, or use a new key", and change the password on the Login tab.
 
 The key is kept in `content/admin-login.json`, encrypted with the password the page made (20 random characters). If the password may be known to someone, delete the key in GitHub: the file is then useless.

@@ -179,8 +179,8 @@ write('guides/index.html', frame({ url: '/guides/', title: `Shift Roster Guides:
 write('404.html', frame({ url: '/404.html', title: `Page not found | ${C.siteName}`, desc: 'This page does not exist.', noindex: true, body: '<main id="main" class="wrap prose page"><h1>Page not found</h1><p>The address may be old or mistyped. Try the <a href="/">roster generator</a> or the <a href="/guides/">guides</a>.</p></main>' }));
 
 /* ---------- admin page ---------- */
-const admCss = asset('admin.css', min(faces + read('src/admin/admin.css'), 'css')), admJs = asset('admin.js', min(read('src/admin/admin.js'), 'js'));
-write('perunna/index.html', read('src/admin/index.html').replace('{{css}}', admCss).replace('{{js}}', admJs).replace('{{repo}}', esc(process.env.GITHUB_REPOSITORY || C.repo || '')).replace('{{logo}}', logo));
+const admCss = asset('admin.css', min(faces + read('src/admin/admin.css'), 'css')), admJs = asset('admin.js', min(read('src/admin/desk.js') + read('src/admin/admin.js'), 'js'));
+write('perunna/index.html', read('src/admin/index.html').replace('{{css}}', admCss).replace('{{js}}', admJs).replace('{{repo}}', esc(process.env.GITHUB_REPOSITORY || C.repo || '')).replace('{{desk}}', esc(C.desk || (process.env.GITHUB_REPOSITORY || C.repo) + '-admin')).replace('{{logo}}', logo));
 
 /* ---------- files for search engines, AI assistants and ads ---------- */
 const urls = [['/', newest], ['/guides/', newest], ...pages.map(p => [p.url, p.updated])];
