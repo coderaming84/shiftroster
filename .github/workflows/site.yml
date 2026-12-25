@@ -1,6 +1,6 @@
 name: Publish website
 
-# Runs after every change, including changes made on the admin page (/perunna).
+# Runs after every change, including changes made on the admin page.
 on:
   push:
     branches: [main]
