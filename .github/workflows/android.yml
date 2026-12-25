@@ -1,10 +1,13 @@
 name: Android build
 
-# Started by hand (Actions > Android build > Run workflow), or when the app's own files change.
+# Runs when the app's own files change, on a pull request that changes them, or by hand (also from the admin page, Files tab).
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'src/app.js', 'src/app.css', 'src/tool.html', 'src/native.*', 'package-lock.json', '.github/workflows/android.yml']
+    paths: &app ['android/**', 'src/app.js', 'src/app.css', 'src/tool.html', 'src/native.*', 'package-lock.json', 'docs/WHATS-NEW.md', '.github/workflows/android.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: *app
   workflow_dispatch:
 
 permissions:
@@ -52,3 +55,41 @@ jobs:
         with:
           name: shift-roster-play-aab
           path: android/app/build/outputs/bundle/release/*.aab
+
+  # Puts the files of this version under Releases, where the admin page (Files tab) offers them. A new build of the same version
+  # replaces its files. Only this job may write, and never for a draft or for a pull request from someone else's copy of the repository.
+  files:
+    needs: build
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-files
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/built
+      - name: Publish the files of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT: ${{ runner.temp }}/built
+        run: |
+          name=$(sed -nE 's/^ *versionName +"([^"]+)".*/\1/p' android/app/build.gradle)
+          code=$(sed -nE 's/^ *versionCode +([0-9]+).*/\1/p' android/app/build.gradle)
+          test -n "$name" && test -n "$code"
+          mkdir out
+          cp "$BUILT"/shift-roster-test-apk/*.apk "out/shift-roster-$name-test.apk"
+          if [ -d "$BUILT/shift-roster-play-aab" ]; then
+            cp "$BUILT"/shift-roster-play-aab/*.aab "out/shift-roster-$name-google-play.aab"
+          fi
+          if gh release view "v$name" > /dev/null 2>&1; then
+            gh release edit "v$name" --title "$name ($code)" --notes-file docs/WHATS-NEW.md
+            gh release upload "v$name" out/* --clobber
+          else
+            gh release create "v$name" out/* --prerelease --target "$(git rev-parse HEAD)" --title "$name ($code)" --notes-file docs/WHATS-NEW.md
+          fi

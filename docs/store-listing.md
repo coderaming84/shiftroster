@@ -1,15 +1,26 @@
 # Google Play listing
 
-**App name (28 of 30):** Shift Roster: 24/7 Scheduler
-
-**Short description (78 of 80):** Make fair 24/7 shift rosters: morning, evening, night and general. No sign-up.
+The admin page (Files tab) shows the three texts below with a Copy button. Keep the headings and the ``` lines.
 
 **Category:** Business. **Tags:** shift planner, calendar.
 
 **Graphics:** `store/icon-512.png`, `store/feature-graphic.png`, `store/phone-1.png` to `phone-5.png`.
 
-**Full description:**
+## App name (28 of 30)
 
+```
+Shift Roster: 24/7 Scheduler
+```
+
+## Short description (78 of 80)
+
+```
+Make fair 24/7 shift rosters: morning, evening, night and general. No sign-up.
+```
+
+## Full description (1310 of 4000)
+
+```
 Shift Roster plans a full month for a team that works around the clock. Add your people, press Generate roster, and every morning, evening and night shift is filled while rest days, leave and weekends stay under control.
 
 MADE FOR 24/7 TEAMS
@@ -36,3 +47,4 @@ PRIVATE
 Names and rosters stay on your phone. There is no account. Make a backup file when you want to move to another phone.
 
 Check every roster against your local labour rules before you publish it.
+```

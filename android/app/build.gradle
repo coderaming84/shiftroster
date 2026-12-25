@@ -23,6 +23,13 @@ android {
         }
     }
     signingConfigs {
+        // A fixed key for test apps only, so each new one installs over the last. It is public and never signs the Play Store file.
+        debug {
+            storeFile file('test-app.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
         release {
             def props = new Properties()
             def f = rootProject.file('keystore.properties')
@@ -37,6 +44,11 @@ android {
         }
     }
     buildTypes {
+        // The test app sits next to the Play Store app on a phone, with its own name and data.
+        debug {
+            applicationIdSuffix '.test'
+            signingConfig signingConfigs.debug
+        }
         release {
             if (signingConfigs.release.storeFile) { signingConfig signingConfigs.release }
             minifyEnabled true
